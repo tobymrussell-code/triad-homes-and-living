@@ -16,7 +16,7 @@
     "how-much-house-can-i-afford-davidson-county"
   ],
   "datePublished": "2026-10-18",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-06",
   "editorialStatus": "reviewed",
   "faq": [
     {
@@ -107,7 +107,7 @@ Get your estimate early, read it line by line, and ask what's negotiable before 
 - If you're selling, put the commission and excise tax into your net proceeds math before you fall in love with a list price.
 - Pick a closing attorney and agent who explain things instead of just handing you paper to sign.
 
-If you're still working out your budget, read [how much house you can afford in Davidson County](/guides/how-much-house-can-i-afford-davidson-county/) and [buying a home in North Carolina](/guides/buying-home-north-carolina/).
+If you're still working out your budget, use the [mortgage payment calculator](/mortgage-calculator/) alongside your lender's Loan Estimate. Then compare [Thomasville real estate](/areas/thomasville-nc/) and [Lexington real estate](/areas/lexington-nc/) to see where your budget and commute fit. If you're selling a property that needs work, [compare your as-is and repair options](/guides/selling-house-needs-repairs-nc/) before you put money into prep.
 
 ## Want a real number for your deal?
 
