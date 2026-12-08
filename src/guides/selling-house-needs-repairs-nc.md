@@ -16,7 +16,9 @@
     "cleaning-out-house-before-selling"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-08",
+  "youtubeVideoId": "tehB4DNdy4o",
+  "youtubeVideoTitle": "What to Fix (and Skip) Before Selling Your House",
   "editorialStatus": "reviewed",
   "faq": [
     {
