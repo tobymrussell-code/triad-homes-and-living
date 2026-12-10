@@ -18,28 +18,28 @@
     "closing-costs-north-carolina"
   ],
   "datePublished": "2024-11-14",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "What is the first step for a first-time home buyer in NC?",
-      "answer": "Get pre-approved by a lender. It shows your real budget, the loan types you qualify for, and how much cash you need to bring."
+      "answer": "Get a lender pre-approval, not only a quick pre-qualification. A pre-approval means the lender has looked at your income, assets, and credit, which shows a real budget, the loan types you may qualify for, and the cash you need to bring. Then compare that number with a payment you can live with in the Triad."
     },
     {
       "question": "How much do I need for a down payment in North Carolina?",
-      "answer": "Often less than 20%. Many loan programs allow small down payments, and some, like USDA and VA loans, may allow zero down for eligible buyers and properties."
+      "answer": "Often less than 20 percent. Many loan programs allow a smaller down payment, and eligible buyers and properties may qualify for zero down with a VA or USDA loan. You still need cash for the due diligence fee, earnest money, inspection, and closing costs. Ask your lender what you qualify for today."
     },
     {
       "question": "Are there down payment assistance programs in NC?",
-      "answer": "Yes. State and local programs exist, but rules, income limits, and funding change. Ask your lender which programs are currently available to you."
+      "answer": "Yes. North Carolina has state and local down payment assistance programs, but the rules, income limits, and available funding change. This guide cannot tell you which program you qualify for right now. Ask your lender to check the current options before you write an offer in Thomasville, Lexington, or elsewhere in the Triad."
     },
     {
       "question": "What are the main types of home loans?",
-      "answer": "Conventional loans, FHA loans, VA loans for eligible service members and veterans, and USDA loans for eligible rural areas. Loans can be fixed-rate or adjustable-rate."
+      "answer": "The main choices are conventional loans, FHA loans, VA loans for eligible service members and veterans, and USDA loans for eligible rural properties. Parts of Davidson County may qualify for USDA. Loans can be fixed-rate or adjustable-rate. Your lender, not a website, should tell you which of those you can actually use."
     },
     {
       "question": "What cash do first-time buyers need besides the down payment?",
-      "answer": "The due diligence fee and earnest money when you go under contract, the home inspection, and closing costs. Keep a repair reserve after closing too."
+      "answer": "Plan for the due diligence fee and earnest money when you go under contract, the home inspection, and closing costs such as attorney, title, and prepaid taxes and insurance. Keep a repair reserve after closing. A pre-approval that ignores those amounts can make a Triad payment look more comfortable than it is."
     }
   ]
 }

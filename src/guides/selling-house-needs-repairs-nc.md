@@ -16,26 +16,26 @@
     "cleaning-out-house-before-selling"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-12-08",
+  "dateModified": "2026-12-10",
   "youtubeVideoId": "tehB4DNdy4o",
   "youtubeVideoTitle": "What to Fix (and Skip) Before Selling Your House",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "Can I sell without doing a full renovation?",
-      "answer": "Compare a listing in present condition with targeted repairs and an as-is offer. The property, written terms, and your priorities determine the tradeoffs."
+      "answer": "Yes. You can list a North Carolina home in its current condition, make selected repairs, or compare those paths by estimated net proceeds and time. On a Thomasville example, about $2,000 in light updates was compared with a $25,000 remodel before any work was hired. Get written quotes before you assume a project pays for itself."
     },
     {
       "question": "Does an as-is sale remove every obligation?",
-      "answer": "Ask your attorney and agent about the disclosure and contract obligations for your property. Do not assume the phrase removes them."
+      "answer": "No. Listing as-is means you are offering the property in its present condition. It does not erase disclosure or contract duties. Ask your North Carolina attorney and your agent what still applies to your property. Buyers may still inspect, and the written contract controls what each side agreed to do."
     },
     {
       "question": "Do I have to fill out disclosures if I sell as-is in NC?",
-      "answer": "Usually, yes. Most sellers still provide the state disclosure form. You can answer No Representation on items, but you cannot misrepresent problems you know about."
+      "answer": "Usually, yes. Most North Carolina sellers still provide the state disclosure form even when they list as-is. You can answer No Representation on items you are not claiming to know, but you cannot misrepresent a problem you do know about. Review the form with your agent and closing attorney before it goes out."
     },
     {
-      "question": "Is it better to list as-is or take a cash offer?",
-      "answer": "Listing as-is usually reaches more buyers and may bring a higher price. A cash offer is often faster and simpler. Compare your net proceeds and timeline for both."
+      "question": "How should I compare listing as-is with making repairs?",
+      "answer": "Write down an expected price for listing in current condition and for doing selected repairs. Subtract repair costs, selling expenses, and the cost of holding the house. Compare the estimated net and the timeline, not only the higher sale price. The Rock Spring Drive example is a way to think about that gap, not a promise for your house."
     }
   ]
 }

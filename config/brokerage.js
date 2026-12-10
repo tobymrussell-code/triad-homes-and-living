@@ -10,7 +10,11 @@ module.exports = {
   brokerageOfficeAddress: null,
   brokeragePostalAddress: null,
   brokerageDisclosure: `Toby Russell is a licensed real estate broker in North Carolina affiliated with ${brokerageName}.`,
-  homeSearchUrl: 'https://tobyrussell.northgroupre.com/index.php?rtype=map',
+  // TODO: Replace null with Toby's verified agent profile or IDX home-search URL
+  // after confirming that exact URL loads. Public search on 2026-12-10 did not
+  // find a verified profile. Do not guess a URL. While this is null, Search homes
+  // stays on the on-site /search/ page.
+  homeSearchUrl: null,
   homeValuationUrl: null,
   marketReportUrl: null
 };

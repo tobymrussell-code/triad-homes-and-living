@@ -7,7 +7,7 @@ All brokerage details come from `config/brokerage.js`. Page content, the header,
 3. Drop the exact approved logo into `src/assets/`. Keep its proportions and colors. Set `brokerageLogoPath` to `/assets/your-file-name` and set `brokerageLogoProvided` to `true`. Set `brokerageLogoWidth` and `brokerageLogoHeight` to the new file’s original dimensions. A new logo asset is needed; no page or template edits are needed.
 4. Replace `brokerageOfficeAddress` with your office address of record.
 5. Review `brokerageDisclosure`. Its default sentence automatically uses the new name; replace the sentence here if the new firm requires different wording.
-6. Replace the three search, valuation, and market-report URLs with the new firm’s actual tools. Each opens outside this website.
+6. Replace the three search, valuation, and market-report URLs with the new firm’s actual tools. Each opens outside this website. Leave `homeSearchUrl` empty until that exact URL is confirmed to load. An empty search URL keeps “Search homes” on the on-site `/search/` page instead of sending people to a guessed address.
 7. Rebuild and republish. Saving a config edit alone does not update a static site that is already online.
 8. Verify the header and footer on a phone and desktop, the office address and disclosure, all three tool destinations, `/llms.txt`, and the structured data. Check the new logo in both color themes. Search the generated site for the old firm’s name and domain.
 

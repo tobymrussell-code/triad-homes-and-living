@@ -16,28 +16,28 @@
     "due-diligence-fees-nc"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "Should I read the compensation section?",
-      "answer": "Yes. Discuss the calculation, payment responsibility, and timing before signing a buyer agency agreement."
+      "answer": "Yes. Read how the compensation is calculated, who is responsible for paying it, and when it is earned before you sign a North Carolina buyer agreement. A seller may offer to cover some or all of it, but the written agreement controls what you could owe. Ask Toby Russell to walk through that section out loud."
     },
     {
       "question": "Is the disclosure itself my service agreement?",
-      "answer": "Ask your broker to explain the difference between disclosure of agency relationships and the agreement setting representation terms."
+      "answer": "No. An agency disclosure explains the kinds of relationships that are possible. A representation agreement is the document that sets who represents you, for how long, and on what terms. Receiving a disclosure does not mean you have hired an agent. Review both with the broker before you tour homes."
     },
     {
       "question": "How do buyer's agents get paid in North Carolina?",
-      "answer": "Your written buyer agreement states the amount or rate your agent will receive. A seller may cover some or all of it, or you can ask for that in your offer. If not, the agreement explains what you owe."
+      "answer": "Your written buyer agreement has to state a specific amount, rate, or clear way to calculate what your agent will receive. A seller may cover some or all of it, or you can ask for that in the offer. If the seller does not, the agreement explains what you would owe. Commissions are negotiable and are not set by law."
     },
     {
       "question": "Do I have to sign a buyer agreement before touring a home in NC?",
-      "answer": "Yes. Since August 17, 2024, MLS agents must have a written agreement with a buyer before touring a home, including virtual tours."
+      "answer": "Yes, if an MLS agent is showing you the home. Since August 17, 2024, that written agreement is required before a tour, including a virtual tour. Ask whether you are signing a short touring agreement or a full buyer agency agreement, when it ends, and how either side can end it. The same rule applies to a video tour."
     },
     {
       "question": "Are real estate commissions negotiable in North Carolina?",
-      "answer": "Yes. Commissions are not set by law, and buyer agreements must say they are negotiable."
+      "answer": "Yes. Real estate commissions are not set by law in North Carolina, and a buyer agreement has to say that compensation is negotiable. The agreement also has to state a specific amount, rate, or clear calculation. Your agent cannot be paid more than you agreed, from any source. Read that section before you sign."
     }
   ]
 }

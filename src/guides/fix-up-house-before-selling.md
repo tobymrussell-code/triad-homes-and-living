@@ -10,16 +10,37 @@
   "areas": ["thomasville-nc", "lexington-nc"],
   "relatedGuides": ["selling-house-needs-repairs-nc", "pricing-triad-home", "home-staging-tips-nc", "cleaning-out-house-before-selling"],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
-    {"question":"What should I fix before selling my house?","answer":"Start with safety, active leaks, non-working systems, unfinished work and visible maintenance. Then compare cleaning, paint, lighting, flooring and curb appeal with nearby competing homes. Price major work before starting it."},
-    {"question":"Which home improvements have the best resale return?","answer":"The 2025 Zonda report ranked garage-door replacement, steel entry doors and manufactured stone veneer highest nationally. Those are defined national projects, not promises for a Triad property. The right local choice depends on the house and competing listings."},
-    {"question":"Should I remodel my kitchen before selling?","answer":"Usually not a full remodel just for resale. Repair what is broken and compare a modest refresh with the homes buyers will see beside yours. Zonda's defined 2025 minor remodel had stronger national cost recovery than its major remodel."},
-    {"question":"Does a 100 percent cost recovery mean I doubled my money?","answer":"No. It means the estimated value added equals the project cost. Your net gain is still zero before carrying costs, financing, overruns and any change in selling costs."},
-    {"question":"How do I calculate renovation ROI before selling?","answer":"Subtract estimated as-is value from estimated post-improvement value to find incremental value. Then subtract project, carrying and selling-cost impacts. Divide the expected net gain by the all-in project cost and multiply by 100."},
-    {"question":"When should I sell a house as is instead of making repairs?","answer":"Consider an as-is path when the cash, time, uncertainty or project risk outweighs the likely increase in net proceeds. Compare written scenarios rather than assuming the highest possible sale price is the best result."},
-    {"question":"Are these ROI numbers specific to the Triad?","answer":"No. The cited figures are national or South Atlantic benchmarks. Toby evaluates current Triad competition, local labor and material quotes, property condition and likely buyer expectations for the actual house."}
+    {
+      "question": "What should I fix before selling my house?",
+      "answer": "Start with safety issues, active leaks, systems that do not work, unfinished projects, and obvious maintenance. Then compare cleaning, paint, lighting, flooring, and curb appeal with the homes buyers will see next to yours. Price any major project before you start it. The biggest national return is not automatically the right job for your house."
+    },
+    {
+      "question": "Which home improvements have the best resale return?",
+      "answer": "In the 2025 Zonda Cost vs. Value report, garage-door replacement, steel entry-door replacement, and manufactured stone veneer ranked highest nationally. Those are defined national projects, not a promise for a Triad house. The right local choice depends on your home's condition and the listings it will compete with."
+    },
+    {
+      "question": "Should I remodel my kitchen before selling?",
+      "answer": "Usually not a full remodel just to resell. Repair what is broken, and compare a modest refresh with the homes buyers will tour beside yours. In the 2025 Zonda report, the defined minor kitchen remodel recovered more of its cost nationally than the major remodel. That is a national benchmark, not a quote for your kitchen."
+    },
+    {
+      "question": "Does a 100 percent cost recovery mean I doubled my money?",
+      "answer": "No. A 100 percent cost recovery means the estimated value added equals what the project cost. Your net gain is still zero before carrying costs, financing, overruns, and any change in selling costs. A higher percentage on a national chart is not cash in your pocket. Price the job against your own net sheet."
+    },
+    {
+      "question": "How do I calculate renovation ROI before selling?",
+      "answer": "Subtract the estimated as-is value from the estimated value after the work to find the incremental value. Then subtract the project cost, carrying costs, and any change in selling costs. Divide the expected net gain by the all-in project cost. That math is an estimate, not a guaranteed return on a Triad house."
+    },
+    {
+      "question": "When should I sell a house as is instead of making repairs?",
+      "answer": "Consider listing as-is when the money, time, uncertainty, or project risk outweighs the likely increase in what you would keep. Compare written scenarios for present condition and for targeted work, rather than assuming the highest sale price is the best result. Get quotes before you start a renovation to chase a national percentage."
+    },
+    {
+      "question": "Are these ROI numbers specific to the Triad?",
+      "answer": "No. The cited figures are national or South Atlantic benchmarks from the 2025 reports named in this guide, not a measurement of your street. Toby Russell looks at current Triad competition, local quotes, the home's condition, and what buyers of similar houses expect. A national percentage is not a promise for your project."
+    }
   ]
 }
 ---
