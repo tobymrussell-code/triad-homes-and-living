@@ -104,7 +104,7 @@ Get your estimate early, read it line by line, and ask what's negotiable before 
 - Ask your lender for a Loan Estimate as soon as you're serious, not the week of closing.
 - Budget the due diligence fee and earnest money as separate cash you need early.
 - If you're buying in a softer market, ask your agent about a seller concession.
-- If you're selling, put the commission and excise tax into your net proceeds math before you fall in love with a list price.
+- If you're selling, put the commission and excise tax into your [net proceeds](/guides/seller-net-proceeds-triad-nc/) math before you fall in love with a list price.
 - Pick a closing attorney and agent who explain things instead of just handing you paper to sign.
 
 If you're still working out your budget, use the [mortgage payment calculator](/mortgage-calculator/) alongside your lender's Loan Estimate. Then compare [Thomasville real estate](/areas/thomasville-nc/) and [Lexington real estate](/areas/lexington-nc/) to see where your budget and commute fit. If you're selling a property that needs work, [compare your as-is and repair options](/guides/selling-house-needs-repairs-nc/) before you put money into prep.
