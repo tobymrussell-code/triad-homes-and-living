@@ -81,6 +81,8 @@ North Carolina inspection reports can be long, and most of the items are minor. 
 
 ## Which Triad town should a Florida transplant pick?
 
+Start with [Thomasville versus Lexington](/guides/thomasville-vs-lexington-nc/) if those two are on your list, and with [buying from out of state](/guides/buying-triad-home-from-out-of-state/) if you cannot be here for every showing.
+
 Start with the map, not the listing photos. If you're working in Lexington, you might also look at Thomasville, Welcome, Wallburg, and rural Davidson County. If you want bigger-city amenities, look at Winston-Salem, High Point, and Greensboro. Read my [month-by-month relocation checklist](/guides/moving-to-the-triad-checklist/) and [Triad commute map guide](/guides/triad-commute-map/).
 
 ## Moving up from Florida?
