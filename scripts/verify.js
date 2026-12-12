@@ -34,11 +34,16 @@ for(const p of pages){
 let files=[];function scan(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(['node_modules','dist','.git','.sites-runtime','.github'].includes(e.name))continue;const f=path.join(d,e.name);if(e.isDirectory())scan(f);else if(/\.(js|njk|md|json|css|txt)$/.test(f))files.push(f);}}scan('.');
 const branded=files.filter(f=>fs.readFileSync(f,'utf8').includes(b.brokerageName));assert.deepEqual(branded,['config/brokerage.js']);
 const stale=new RegExp(['north','group'].join('')+'|'+['keller','\\s*','williams'].join(''),'i');
-for(const f of files)assert(!stale.test(fs.readFileSync(f,'utf8')),`Stale brokerage reference in ${f}`);
+const htmlEscape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function withoutApprovedSearch(text){if(!b.homeSearchUrl)return text;return text.split(b.homeSearchUrl).join('').split(htmlEscape(b.homeSearchUrl)).join('');}
+for(const f of files)assert(!stale.test(withoutApprovedSearch(fs.readFileSync(f,'utf8'))),`Stale brokerage reference in ${f}`);
 for(const f of files)for(const phone of fs.readFileSync(f,'utf8').matchAll(/\b\d{3}[-.]\d{3}[-.]\d{4}\b/g))assert.equal(phone[0],site.phone,`Phone in ${f}`);
 const sitemap=fs.readFileSync('dist/sitemap.xml','utf8');const indexablePages=pages.filter(p=>p.slug!=='404'&&!p.noindex);for(const p of pages.filter(p=>p.noindex)){assert(!sitemap.includes(site.origin+p.url),'noindex page in sitemap '+p.url);assert(fs.readFileSync('dist'+p.url+'index.html','utf8').includes('content="noindex,follow"'),'noindex meta missing '+p.url);}assert(fs.readFileSync('dist/blog/index.html','utf8').includes('/guides/'),'blog should link to moving guides');assert(sitemap.includes(site.origin+'/blog/'),'blog must be in sitemap');assert.equal((sitemap.match(/<loc>/g)||[]).length,indexablePages.length);for(const p of indexablePages)assert(sitemap.includes(site.origin+p.url));assert(!sitemap.includes(site.origin+'/404/'),'404 must not be in sitemap');assert(fs.readFileSync('dist/404.html','utf8').includes('content="noindex,follow"'),'404 must not be indexed');
 assert(fs.readFileSync('dist/robots.txt','utf8').includes('User-agent: CCBot\nAllow: /'));assert(fs.readFileSync('dist/llms.txt','utf8').includes(b.brokerageName));
 function walkDist(dir,acc=[]){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const f=path.join(dir,e.name);if(e.isDirectory())walkDist(f,acc);else acc.push(f);}return acc;}
-for(const f of walkDist('dist')){if(!/\.(html|xml|txt)$/.test(f))continue;const text=fs.readFileSync(f,'utf8');assert(!stale.test(text),`Stale brokerage reference in ${f}`);assert(!text.includes('triadhomesliving.com'),`Old domain in ${f}`);assert(!text.includes(['north','groupre.com'].join('')),`Old search host in ${f}`);}
+for(const f of walkDist('dist')){if(!/\.(html|xml|txt)$/.test(f))continue;const text=fs.readFileSync(f,'utf8');const cleaned=withoutApprovedSearch(text);assert(!stale.test(cleaned),`Stale brokerage reference in ${f}`);assert(!text.includes('triadhomesliving.com'),`Old domain in ${f}`);assert(!cleaned.includes(['north','groupre.com'].join('')),`Old search host in ${f}`);}
+const homeHtml=fs.readFileSync('dist/index.html','utf8');
+const searchHref=`href="${htmlEscape(b.homeSearchUrl)}" target="_blank" rel="noopener"`;
+assert(homeHtml.includes(searchHref), 'Homepage Search homes link must open the approved search URL in a new tab');
 assert(sitemap.startsWith('<?xml')&&sitemap.includes(`<loc>${site.origin}/</loc>`));
 console.log(JSON.stringify({pages:pages.length,guideKeywords:keywords.size,faqPages,checkedInternalLinks:checkedLinks,brokerageSourceFiles:branded,checks:'PASS'},null,2));
