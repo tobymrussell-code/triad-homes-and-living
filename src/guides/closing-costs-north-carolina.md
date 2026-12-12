@@ -16,32 +16,32 @@
     "how-much-house-can-i-afford-davidson-county"
   ],
   "datePublished": "2026-10-18",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "Who pays closing costs in North Carolina, the buyer or the seller?",
-      "answer": "Both. Buyers usually pay loan, appraisal, title, attorney, recording, and prepaid costs. Sellers usually pay the commission they agreed to, the state excise tax, and their mortgage payoff. Who pays what can also be negotiated in the contract."
+      "answer": "Both. Buyers usually pay lender fees, the appraisal, title insurance, the closing attorney, recording fees, and prepaid taxes and insurance. Sellers usually pay the commission they agreed to, North Carolina's excise tax, and their mortgage payoff. Who pays a given line can still be negotiated in the contract."
     },
     {
       "question": "Is North Carolina an attorney closing state?",
-      "answer": "Yes. A real estate attorney handles the title work and conducts the closing in North Carolina, so attorney fees are a normal part of a buyer's closing costs."
+      "answer": "Yes. In North Carolina a real estate attorney handles the title work and conducts the closing, unlike states where a title or escrow company runs the settlement. Attorney fees on a buyer's closing statement are a normal part of the cost. Your attorney, not this website, gives the legal advice for your file."
     },
     {
       "question": "Can the seller pay the buyer's closing costs in NC?",
-      "answer": "Yes, through a seller concession written into the contract. It is more common in a buyer-friendly market and harder to get when a seller has multiple offers."
+      "answer": "Yes. A seller can pay some of the buyer's closing costs through a seller concession written into the contract. That request is more common when the market is slower and harder to get when a seller has several offers. Ask before you sign, and have your lender confirm what the loan allows."
     },
     {
       "question": "What is the excise tax when selling a house in NC?",
-      "answer": "North Carolina charges an excise tax, often called revenue stamps, when property is transferred. It is based on the sale price, and the seller typically pays it at closing."
+      "answer": "North Carolina charges an excise tax, often called revenue stamps, when real property is transferred. The tax is based on the sale price, and the seller typically pays it at closing. Put that cost into your net-proceeds estimate before you fall in love with a list price. Your closing attorney calculates the exact amount."
     },
     {
       "question": "What is the difference between the due diligence fee and earnest money?",
-      "answer": "The due diligence fee goes to the seller up front for your right to investigate the home and is generally not refunded if you walk away. Earnest money is a good-faith deposit held until closing. Both usually credit toward your purchase if you close."
+      "answer": "The due diligence fee is paid to the seller for the right to investigate the home, and in many cases you do not get it back if you walk away. Earnest money is a separate good-faith deposit that is held and applied if you close. Both can credit toward the purchase at closing. They are not the same deposit."
     },
     {
       "question": "How much are closing costs in North Carolina?",
-      "answer": "It depends on the price, the loan, the lender, insurance, and any concessions, so there is no single percentage that fits every deal. Ask your lender for a Loan Estimate early to see your itemized number."
+      "answer": "It depends on the price, the loan, the lender, insurance, and any seller concessions, so there is no single percentage that fits every North Carolina deal. Ask your lender for a Loan Estimate early and review it line by line with your agent and closing attorney. A round percentage can be far off on your actual file."
     }
   ]
 }

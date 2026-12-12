@@ -16,16 +16,16 @@
     "north-carolina-buyer-beware"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-10-12",
+  "dateModified": "2026-12-10",
   "editorialStatus": "starter-draft",
   "faq": [
     {
       "question": "Can I assume every deposit is refundable?",
-      "answer": "No. Ask your attorney to explain the specific fee, earnest money, and termination terms in your current agreement before you commit."
+      "answer": "No. In North Carolina, a due diligence fee and earnest money are separate amounts, and they do not follow the same refund rules. Ask your closing attorney who receives each payment, when it is due, and what happens if the transaction ends. Do not treat every line in the contract as one deposit."
     },
     {
       "question": "Does this guide set a recommended fee?",
-      "answer": "No. The amount is a property-specific negotiating and risk decision to discuss with your agent and attorney."
+      "answer": "No. This guide does not recommend a due diligence fee amount. The number is a property-specific decision about risk, the inspection plan, and what you can afford to lose. Discuss it with your agent and a North Carolina attorney before you write the offer. There is no universal figure for a Triad home."
     }
   ]
 }

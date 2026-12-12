@@ -18,28 +18,28 @@
     "selling-house-needs-repairs-nc"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "Is a broad market average enough to price my house?",
-      "answer": "No. Review comparisons relevant to the actual location, condition, and features of your property."
+      "answer": "No. Price your home from current comparisons that match its location, condition, size, and features, not from a county-wide average. A renovated in-town house and a rural property with different services are not automatic comps. Toby Russell can build that comparison for a Thomasville, Lexington, or High Point home."
     },
     {
       "question": "Can you guarantee a sale price from a website estimate?",
-      "answer": "No. Treat estimates as starting points and build a property-specific pricing conversation using current evidence."
+      "answer": "No. Treat a website estimate as a starting point only. A useful price comes from relevant closed sales, pending sales, active competition, and the condition of your specific house. Toby Russell can prepare a comparative market analysis and a seller net sheet. Neither one is a guaranteed sale price."
     },
     {
       "question": "Should I price my home just under a round number?",
-      "answer": "Often, yes. Buyers search in price brackets, so a price just under a common cutoff can keep your home in more searches."
+      "answer": "Often, yes. Buyers search online inside price brackets, commonly at round numbers. A price just above a common cutoff can drop your home out of those searches. Look at the brackets your likely buyer is using before you pick the list price. Toby Russell can compare that with the competing homes."
     },
     {
       "question": "Is it better to start high and reduce later?",
-      "answer": "Usually not. Overpricing tends to cause fewer showings and more days on market, which can lead to a lower final price."
+      "answer": "Usually not. Overpricing tends to bring fewer showings and more days on market, and later price cuts can make buyers wonder what is wrong. A home that sits often sells for less than a well-priced listing would have. Review showing feedback in the first couple of weeks rather than waiting it out."
     },
     {
       "question": "How do I know if my home is priced right?",
-      "answer": "Watch showings and feedback in the first two weeks. Slow activity is a signal to revisit price, condition, or presentation."
+      "answer": "Watch showings and feedback in the first couple of weeks, when a new listing gets the most attention. Slow activity is a signal to revisit price, condition, or presentation, not a reason to wait. Your real competition is the handful of homes a buyer will compare with yours this week."
     }
   ]
 }

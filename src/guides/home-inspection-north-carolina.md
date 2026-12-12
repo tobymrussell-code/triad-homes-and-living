@@ -16,32 +16,32 @@
     "buying-well-septic-davidson-county"
   ],
   "datePublished": "2026-10-15",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "Is a home inspection required in North Carolina?",
-      "answer": "No, it is not legally required. But North Carolina is a buyer-beware state and sellers can answer No Representation on parts of the disclosure, so the inspection is how you protect yourself."
+      "answer": "No. North Carolina does not legally require a home inspection. It is a buyer-beware state, and sellers can answer No Representation on parts of the disclosure, so the inspection is how you learn the condition yourself. The buyer hires and pays the inspector. Skipping it to win an offer is a gamble."
     },
     {
       "question": "When should I get a home inspection in NC?",
-      "answer": "During the due diligence period, as early as possible. Book the inspector the day you go under contract so you have time to read the report, get quotes, and negotiate before the period ends."
+      "answer": "Schedule it during the due diligence period, as early as you can, ideally the day you go under contract. You need time to read the report, get contractor quotes, and negotiate before that period ends. Once it ends, your options narrow. Toby Russell can help you book the timing around the contract dates."
     },
     {
       "question": "Does the seller have to fix things after a home inspection in NC?",
-      "answer": "No. Repairs are a negotiation. You can ask for repairs, a price reduction, or a credit, accept the house as-is, or walk away during the due diligence period."
+      "answer": "No. In North Carolina the seller is not automatically required to make repairs. You can ask for repairs, a price reduction, or a credit, accept the house as-is, or walk away during the due diligence period. Focus on issues that would change your decision or your budget, not every small scuff."
     },
     {
       "question": "Who pays for the home inspection in North Carolina?",
-      "answer": "The buyer hires and pays the inspector, which is why the inspector works for you. It is separate from the due diligence fee and earnest money."
+      "answer": "The buyer hires and pays the home inspector, which is why the inspector works for you rather than for the seller. That fee is separate from the due diligence fee and from earnest money. On a rural Davidson County property, a well or septic specialist may be an additional cost you should plan for."
     },
     {
       "question": "Should I inspect a new construction home?",
-      "answer": "Yes. An independent inspector catches missed items while the builder is still responsible for fixing them."
+      "answer": "Yes. An independent inspector can catch missed items, such as HVAC, plumbing, or drainage problems, while the builder is still responsible for fixing them. That applies to new construction around Lexington, Thomasville, and Davidson County, not only to older houses. Hire your own inspector rather than relying on the builder's crew."
     },
     {
       "question": "Is a home inspection the same as an appraisal?",
-      "answer": "No. An inspection checks the home's condition for you. An appraisal estimates its value for your lender."
+      "answer": "No. A home inspection checks the home's condition for you and produces a written report. An appraisal estimates value for your lender and is not a condition survey. You can need both during a North Carolina purchase. Neither one replaces a closing attorney's review of title and contract terms."
     }
   ]
 }

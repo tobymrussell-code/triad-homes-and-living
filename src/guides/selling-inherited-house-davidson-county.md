@@ -17,16 +17,16 @@
     "pricing-triad-home"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-10-15",
+  "dateModified": "2026-12-10",
   "editorialStatus": "expanded-review-needed",
   "faq": [
     {
       "question": "Can this guide determine who owns the house?",
-      "answer": "No. Ownership and authority to sell require review by a North Carolina attorney using the actual documents."
+      "answer": "No. This guide cannot tell you who owns an inherited house or who is allowed to sign the deed. Ownership and authority to sell have to be reviewed by a North Carolina attorney using the actual documents. A family understanding, a tax bill, or a will by itself is not a substitute for that review."
     },
     {
       "question": "Should I renovate before checking title?",
-      "answer": "Resolve authority and title questions first, then compare repair costs and sale scenarios before spending."
+      "answer": "No. Resolve who has authority to sell, and have a North Carolina attorney review title, before you spend money on repairs or a cleanout. Then compare listing the Davidson County house in its current condition with targeted preparation. Do not promise buyers a closing date until the legal steps are clear."
     }
   ]
 }

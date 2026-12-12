@@ -16,16 +16,16 @@
     "selling-inherited-house-davidson-county"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-10",
   "editorialStatus": "starter-draft",
   "faq": [
     {
       "question": "Can belongings stay in an as-is sale?",
-      "answer": "Only rely on the written agreement about what stays and who is responsible for removal."
+      "answer": "Only if the written contract says what stays and who must remove the rest. Do not assume an as-is listing means everything can remain. Decide how you plan to sell before you pay for a full cleanout, and put any contents agreement in writing. A listing and another sale path can treat belongings differently."
     },
     {
       "question": "Should personal records go into a disposal pile?",
-      "answer": "Protect and separately handle personal documents and sensitive records before the cleanout begins."
+      "answer": "No. Set aside personal documents, medications, keys, and sensitive records before anything is hauled away, and keep them out of the disposal pile. In an inherited house, confirm who has authority to give belongings away before you discard them. Photograph the rooms first if you may need a record later."
     }
   ]
 }
