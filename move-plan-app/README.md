@@ -24,6 +24,6 @@ Geocoding: Nominatim, serialized, cached and identified. Routing: OSRM road rout
 
 ## Tests and privacy
 
-`node --test move-plan-app/workflow.test.mjs` uses SQLite and mocks only external providers. It covers submission, HubSpot, single-use email tokens, private access isolation, review/approval concurrency, delivery failures/retry, and matching constraints. Main static website: `SITE_ORIGIN=https://triadhomesliving.com npm run build` then `SITE_ORIGIN=https://triadhomesliving.com npm run verify`.
+`node --test move-plan-app/workflow.test.mjs` uses SQLite and mocks only external providers. It covers submission, HubSpot, single-use email tokens, private access isolation, review/approval concurrency, delivery failures/retry, and matching constraints. Main static website: `npm run build` then `npm run verify`. The default origin is `https://triadhomesandliving.com`.
 
 Tokens expire in 30 minutes, stored hashed; secure HttpOnly cookies last seven days. Buyer sessions are scoped to one request. Private pages are no-store, noindex and use no-referrer; YouTube iframes explicitly send only the origin needed for playback. Only source locations, never contact information, go to geocoding/routing. The AI receives only first name and home/travel criteria. The review desk shows delivery status. For deletion requests, remove the lead and associated sessions/tokens/outbox/audit using the authorized database operator; no public deletion endpoint exists. No reusable promotional video has been added.

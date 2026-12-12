@@ -17,16 +17,16 @@
     "due-diligence-fees-nc"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
   "faq": [
     {
       "question": "Does buyer-beware mean nobody has disclosure duties?",
-      "answer": "Do not draw that conclusion from the phrase. Ask a North Carolina attorney about the duties and facts in your specific transaction."
+      "answer": "Do not draw that conclusion from the phrase. Buyer-beware is a reminder to investigate the property, not a complete statement of North Carolina law. Buyers, sellers, and brokers can have different duties. Ask a North Carolina attorney how those duties apply to your transaction before you rely on a disclosure alone."
     },
     {
       "question": "What is the most useful first step?",
-      "answer": "Create a property-specific list of unknowns and schedule the appropriate checks within your contract deadlines."
+      "answer": "Make a property-specific list of what you still do not know, using the disclosure, the tour, and the records. Then schedule the inspections and specialist checks inside your contract deadlines. A disclosure and an inspection answer different questions. Toby Russell can help you assign each question to the right person."
     }
   ],
   "youtubeVideoId": "8UPd8fObzF8",

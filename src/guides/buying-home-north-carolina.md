@@ -18,16 +18,16 @@
     "north-carolina-buyer-beware"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-10",
   "editorialStatus": "starter-draft",
   "faq": [
     {
       "question": "Is a preapproval the final loan approval?",
-      "answer": "Ask your lender which property and borrower reviews remain. A preapproval does not answer every question about a specific home."
+      "answer": "No. A preapproval is not the lender's final yes on a specific house. Ask which property and borrower reviews are still open, because condition, property type, insurance, and timing can change the answer. Toby Russell can help you match the financing conversation to the homes you are actually considering in the Triad."
     },
     {
       "question": "Who should explain legal contract questions?",
-      "answer": "A North Carolina attorney should answer property-specific legal questions. Your agent can help organize the transaction questions and deadlines."
+      "answer": "A North Carolina attorney should answer property-specific legal questions about your contract. Your agent can help organize the transaction questions, costs, and deadlines, but that is not a substitute for legal advice. Read the current agreement rather than relying on someone else's past closing. Toby Russell can help you list those questions before you sign."
     }
   ],
   "youtubeVideoId": "8UPd8fObzF8",
