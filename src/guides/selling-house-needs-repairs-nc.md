@@ -69,10 +69,8 @@ If you're considering work, start with safety concerns, active damage, and probl
 
 Write down the expected sale price for each option. Subtract repairs, selling and closing expenses, concessions, and the costs of holding the house until closing. Include your mortgage payoff if you're estimating how much cash you'll receive. My [North Carolina closing-cost guide](/guides/closing-costs-north-carolina/) and [Triad pricing guide](/guides/pricing-triad-home/) explain the numbers to gather.
 
-Compare the estimated net alongside the actual timeline and the written terms. For a direct offer, review earnest money, inspection or cancellation rights, funding, assignment language, and who pays closing expenses with your attorney.
+Compare the estimated net alongside the actual timeline and the written terms. Review earnest money, inspection rights, and who pays closing expenses with your attorney.
 
 ## Deciding what to do with a house in the Triad?
 
 If you own a home in [Thomasville](/areas/thomasville-nc/), [Lexington](/areas/lexington-nc/), or elsewhere in [Davidson County](/areas/davidson-county-nc/), start with your known issues, repair receipts, and any written estimates. [Get the Seller Improvement Plan](/seller-improvement-plan/) to work through what to fix and what to price into the sale. You can also [contact me](/contact/) for a conversation about your property.
-
-**About the two services:** I'm a North Carolina real estate agent and am also associated with America Home Buyers, a separate house-buying business. A direct purchase offer is a separate transaction from hiring me to list your property. Clarify my role and any potential conflicts before agreeing to terms, and consider independent representation or legal advice.

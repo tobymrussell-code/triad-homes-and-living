@@ -60,3 +60,45 @@
  .guide-hero .area-photo img{height:200px}
 }
 .guide-hero .area-photo{max-width:760px}
+
+/* Usability: phone navigation, readable type, scrollable tables. */
+.site-header{position:sticky;top:0;z-index:40}
+.nav-toggle,.nav-call,.reach-bar{display:none}
+.prose{max-width:68ch}
+.guide-body p,.prose p,.prose li{font-size:1.0625rem;line-height:1.75}
+.table-scroll{overflow-x:auto;max-width:100%;margin:0 0 1.4rem;-webkit-overflow-scrolling:touch}
+.table-scroll table{width:max-content;min-width:100%;margin:0}
+.table-scroll th,.table-scroll td{min-width:7.5rem}
+.guide-toc summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.guide-toc summary .eyebrow{margin:0}
+html:not([data-theme=dark]) .main-nav a:hover,html:not([data-theme=dark]) .main-nav a[aria-current]{color:#6b4a08}
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) .main-nav a:hover,html:not([data-theme=light]) .main-nav a[aria-current]{color:#e3bf61}}
+@media(max-width:760px){
+ .nav-shell{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
+ .nav-toggle,.nav-call{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);font-weight:700;text-decoration:none}
+ .nav-call{margin-left:auto}
+ .main-nav{display:none;flex-direction:column;align-items:stretch;width:100%;gap:0;padding:0;border-top:0;font-size:1rem}
+ .site-header.is-open .main-nav{display:flex}
+ .main-nav a{min-height:48px;display:flex;align-items:center;border-top:1px solid var(--line);padding:4px 2px}
+ .reach-bar{display:grid;grid-template-columns:1fr 1fr 1fr;position:fixed;left:0;right:0;bottom:0;z-index:1100;background:var(--navy);box-shadow:0 -6px 20px rgba(0,0,0,.18)}
+ .reach-bar a{color:#fff;min-height:52px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700}
+ .reach-bar a+a{border-left:1px solid rgba(255,255,255,.22)}
+ body{padding-bottom:52px}
+ .privacy-banner{bottom:calc(52px + .5rem)}
+ .reading-layout,.guide-body,.prose,.table-scroll{min-width:0}
+ .reading-layout{grid-template-columns:minmax(0,1fr)}
+ .guide-body h2,.prose h2{scroll-margin-top:7.5rem}
+ .hero h1,.guide-intro h1,.page-intro h1{font-size:2.05rem;line-height:1.15}
+ .hero-note{font-size:.8rem;letter-spacing:.04em}
+ .identity-sub{font-size:.68rem}
+ .area-card .eyebrow{font-size:.72rem}
+ .breadcrumbs{font-size:.85rem}
+ .theme-button{width:44px;height:44px}
+ .site-footer a,.contact-form a,.contact-number,.breadcrumbs a,.guide-toc a{display:inline-flex;align-items:center;min-height:44px;padding-block:8px}
+ .guide-toc a{display:flex}
+ .area-visuals{grid-template-columns:1fr}
+ .review-card{flex-basis:85%}
+ .guide-toc{margin:0 0 8px;border:1px solid var(--line);background:var(--wash);padding:0 14px}
+ .guide-toc ol{margin:0 0 12px}
+ .local-strip span{font-size:.8rem}
+}
