@@ -85,6 +85,8 @@ The first two weeks always feel like chaos. Then one morning it just feels like 
 
 ## Which Triad town should you live in?
 
+If Thomasville and Lexington are both in the mix, compare them on [taxes, commutes, and services](/guides/thomasville-vs-lexington-nc/). If you are still out of state, read [buying a Triad home from out of state](/guides/buying-triad-home-from-out-of-state/).
+
 It depends on what you're optimizing for: price, commute, or lifestyle.
 
 - **Thomasville** is the practical middle, within reach of Lexington, High Point, and Winston-Salem. See the [Thomasville area guide](/areas/thomasville-nc/).
