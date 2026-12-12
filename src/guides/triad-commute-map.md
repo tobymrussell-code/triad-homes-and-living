@@ -63,4 +63,4 @@ Map work, groceries, appointments, regular family activities, and your most freq
 
 ## Local resources and next steps
 
-Continue with [thomasville winston salem high point](/guides/thomasville-winston-salem-high-point/), [thomasville vs lexington nc](/guides/thomasville-vs-lexington-nc/), [moving to wallburg welcome nc](/guides/moving-to-wallburg-welcome-nc/). Explore the [Triad area guides](/areas/) or [contact Toby for property-specific guidance](/contact/). Call or text **336-203-8961**. Confirm current prices, regulations, and property details from reliable sources before acting.
+Continue with [thomasville winston salem high point](/guides/thomasville-winston-salem-high-point/), [thomasville vs lexington nc](/guides/thomasville-vs-lexington-nc/), [buying from out of state](/guides/buying-triad-home-from-out-of-state/), [moving to wallburg welcome nc](/guides/moving-to-wallburg-welcome-nc/). Explore the [Triad area guides](/areas/) or [contact Toby for property-specific guidance](/contact/). Call or text **336-203-8961**. Confirm current prices, regulations, and property details from reliable sources before acting.

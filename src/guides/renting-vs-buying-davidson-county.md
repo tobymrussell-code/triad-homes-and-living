@@ -84,4 +84,4 @@ For many people here, the appeal is simple: roots, a yard, and, with a fixed-rat
 
 ## Want an honest comparison?
 
-If you're not sure whether to keep renting or buy, I'll help you compare the numbers with no pressure. Sometimes the right answer is buy now. Sometimes it's rent another year and get ready. Call or text **336-203-8961**, or [send me a message](/contact/).
+If you're not sure whether to keep renting or buy, I'll help you compare the numbers with no pressure. If you already own and need the next house, read [selling and buying at the same time](/guides/sell-before-you-buy-nc/). If you are not in North Carolina yet, start with [buying a Triad home from out of state](/guides/buying-triad-home-from-out-of-state/). Sometimes the right answer is buy now. Sometimes it's rent another year and get ready. Call or text **336-203-8961**, or [send me a message](/contact/).

@@ -61,7 +61,7 @@ When you sell "for sale by owner," you take on the agent's job:
 
 ## What do you still pay as an FSBO seller?
 
-You still have seller closing costs, like North Carolina's excise tax, attorney fees, prorated taxes, and your mortgage payoff. See [closing costs in North Carolina](/guides/closing-costs-north-carolina/) and [selling a house with a mortgage](/guides/selling-house-with-mortgage-nc/).
+You still have seller closing costs, like North Carolina's excise tax, attorney fees, prorated taxes, and your mortgage payoff. The [seller net proceeds worksheet](/guides/seller-net-proceeds-triad-nc/) is the place to line those up. What you still pay selling it yourself is the point of this page. See [closing costs in North Carolina](/guides/closing-costs-north-carolina/) and [selling a house with a mortgage](/guides/selling-house-with-mortgage-nc/).
 
 ## What are your other options?
 

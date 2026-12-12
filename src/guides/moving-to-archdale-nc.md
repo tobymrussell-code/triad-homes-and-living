@@ -85,4 +85,4 @@ This isn't legal advice, just how it works in North Carolina:
 
 ## Relocating to Archdale or anywhere in the Triad?
 
-If you're moving from out of state, start with my [month-by-month Triad relocation checklist](/guides/moving-to-the-triad-checklist/). Then reach out and I'll walk you through the towns, commutes, and tradeoffs so you buy somewhere you'll actually be happy. Call or text **336-203-8961**, or [send me a message](/contact/).
+If you're moving from out of state, start with my [month-by-month Triad relocation checklist](/guides/moving-to-the-triad-checklist/) and the [out-of-state buyer guide](/guides/buying-triad-home-from-out-of-state/). Then reach out and I'll walk you through the towns, commutes, and tradeoffs so you buy somewhere you'll actually be happy. Call or text **336-203-8961**, or [send me a message](/contact/).

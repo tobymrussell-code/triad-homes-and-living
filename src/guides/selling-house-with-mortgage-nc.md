@@ -83,4 +83,4 @@ You can list the house on the market, where the right buyer may pay more but you
 
 ## Want to know your real number?
 
-If you want to see what you'd actually net after your payoff, I'm happy to run the numbers with you so you can decide with facts instead of a guess. Call or text **336-203-8961**, or [send me a message](/contact/).
+If you want to see what you'd actually net after your payoff, start with the [seller net proceeds worksheet](/guides/seller-net-proceeds-triad-nc/), then I'm happy to talk through the numbers so you can decide with facts instead of a guess. Whether that becomes a written sheet is something we confirm when we talk. Call or text **336-203-8961**, or [send me a message](/contact/).

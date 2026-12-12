@@ -27,7 +27,7 @@
     },
     {
       "question": "Can you guarantee a sale price from a website estimate?",
-      "answer": "No. Treat a website estimate as a starting point only. A useful price comes from relevant closed sales, pending sales, active competition, and the condition of your specific house. Toby Russell can prepare a comparative market analysis and a seller net sheet. Neither one is a guaranteed sale price."
+      "answer": "No. Treat a website estimate as a starting point only. A useful price comes from relevant closed sales, pending sales, active competition, and the condition of your specific house. Ask for a written net estimate and confirm what Toby can prepare. Neither figure is a guaranteed sale price."
     },
     {
       "question": "Should I price my home just under a round number?",
@@ -79,7 +79,7 @@ You can influence presentation, access for showings, documented repairs, and the
 
 ## What does the seller actually keep?
 
-Ask for a **seller net sheet** that shows a realistic price range, estimated mortgage payoff, applicable brokerage compensation, negotiated concessions, prorations, taxes, repairs, and other closing expenses. Compare several scenarios instead of a single optimistic figure. The net sheet is an estimate, not a guarantee.
+Ask for a [seller net sheet](/guides/seller-net-proceeds-triad-nc/) that shows a realistic price range, estimated mortgage payoff, applicable brokerage compensation, negotiated concessions, prorations, taxes, repairs, and other closing expenses. If you are also buying the next house, read [selling and buying at the same time](/guides/sell-before-you-buy-nc/). Compare several scenarios instead of a single optimistic figure. The net sheet is an estimate, not a guarantee.
 
 ## Get a property-specific pricing plan
 
