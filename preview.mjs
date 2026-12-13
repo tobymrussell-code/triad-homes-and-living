@@ -21,7 +21,8 @@ const tripGuide = {
 const areas = [
   {
     id: 'west', label: 'A', group: 'Your preferred city', title: 'West Winston-Salem', city: 'Winston-Salem',
-    note: 'A reference home on the west side stays near the grocery stop in this preview, with a work drive just past the limit you set.',
+    reason: 'About 16 minutes to work, past your 15-minute target. Example grocery is about 12 minutes away. $285,000 reference home, under your $350,000 budget.',
+    note: 'A reference home on the west side of the city you named.',
     price: 285000, beds: 3, sqft: 1600, acres: 0.35, address: '100 Example Lane, Winston-Salem, NC',
     lat: 36.09, lon: -80.31,
     workRoute: { minutes: 16, miles: 10.7 },
@@ -29,8 +30,9 @@ const areas = [
     path: { type: 'LineString', coordinates: [[-80.31, 36.09], [-80.22, 36.10], [workplace.lon, workplace.lat]] }
   },
   {
-    id: 'edge', label: 'B', group: 'Nearby option', title: 'Closer to Kernersville', city: 'Kernersville',
-    note: 'This sample is closer to work than the west side, so the morning drive is shorter.',
+    id: 'edge', label: 'B', group: 'Also worth a look', title: 'Closer to Kernersville', city: 'Kernersville',
+    reason: 'Shorter drive to work than the other reference home (8 min versus 16 min). $310,000 reference home, under your $350,000 budget.',
+    note: 'A second area, based on the reference home closer to work.',
     price: 310000, beds: 3, sqft: 1700, acres: 0.4, address: '200 Example Road, Kernersville, NC',
     lat: 36.112, lon: -80.09,
     workRoute: { minutes: 8, miles: 4.1 },
@@ -38,6 +40,31 @@ const areas = [
     path: { type: 'LineString', coordinates: [[-80.09, 36.112], [workplace.lon, workplace.lat]] }
   }
 ];
+const openAreas = [
+  { id: 'ws', label: 'A', group: 'Suggested area', title: 'Winston-Salem reference', city: 'Winston-Salem', reason: 'About 16 minutes to work. Example grocery is about 12 minutes away. $285,000 reference home, under your $350,000 budget.', note: 'Highest ranked from the reference homes on file.', price: 285000, beds: 3, sqft: 1600, acres: 0.35, address: '100 Example Lane, Winston-Salem, NC', lat: 36.09, lon: -80.31, workRoute: { minutes: 16, miles: 10.7 }, stops: [{ label: 'Example grocery', minutes: 12 }] },
+  { id: 'kv', label: 'B', group: 'Suggested area', title: 'Kernersville reference', city: 'Kernersville', reason: 'Shorter drive to work than the other reference home (8 min versus 16 min). $310,000 reference home, under your $350,000 budget.', note: 'Reference home closer to the workplace.', price: 310000, beds: 3, sqft: 1700, acres: 0.4, address: '200 Example Road, Kernersville, NC', lat: 36.112, lon: -80.09, workRoute: { minutes: 8, miles: 4.1 }, stops: [{ label: 'Example grocery', minutes: 18 }] },
+  { id: 'tv', label: 'C', group: 'Suggested area', title: 'Thomasville reference', city: 'Thomasville', reason: 'About 28 minutes to work, inside your 30-minute target. $265,000 reference home, under your $350,000 budget.', note: 'Reference home with the lowest price on file.', price: 265000, beds: 3, sqft: 1500, acres: 0.5, address: '300 Example Street, Thomasville, NC', lat: 35.88, lon: -80.08, workRoute: { minutes: 28, miles: 18.4 }, stops: [{ label: 'Example grocery', minutes: 24 }] }
+];
+const openId = 'b'.repeat(64);
+const openLead = {
+  id: openId, status: 'DRAFT',
+  data: JSON.stringify({
+    firstname: 'alex',
+    buyer_guide__area_of_interest: 'not sure',
+    buyer_guide__work_address_or_city: 'Kernersville, NC',
+    buyer_guide__maximum_commute_minutes: '30',
+    buyer_guide___maximum_home_budget: '350000',
+    buyer_guide__minimum_bedrooms: '3',
+    buyer_guide__home_type: 'Existing single-family home',
+    buyer_guide__yard_preference: 'A good-sized yard',
+    buyer_guide___everyday_places: stop.input,
+    move_plan_shortlist: []
+  }),
+  plan: JSON.stringify({
+    welcome: 'Here’s a starting point based on your budget, drive, and the places you like to go.',
+    areas: openAreas, work: workplace, places: [stop], tripGuide
+  })
+};
 const lead = {
   id, status: 'DRAFT',
   data: JSON.stringify({
@@ -51,8 +78,8 @@ const lead = {
     buyer_guide__yard_preference: 'A good-sized yard',
     buyer_guide___everyday_places: stop.input,
     move_plan_shortlist: [
-      { address: 'Example property A · Winston-Salem', price: 285000, features: '3 bedrooms · 2 baths · 0.35 acre', notes: 'Synthetic property for design review.', url: 'https://triadhomesandliving.com/search/', driveMinutes: 16 },
-      { address: 'Example property B · Winston-Salem', price: 325000, features: '4 bedrooms · 2 baths · 0.50 acre', notes: 'Synthetic property for design review.', url: 'https://www.zillow.com/homedetails/example', driveMinutes: 18 }
+      { address: 'Example property A · Winston-Salem', price: 285000, features: '3 bedrooms · 2 baths · 0.35 acre', notes: 'Synthetic property for design review.', url: 'https://triadhomesandliving.com/search/', driveMinutes: 16, photo: 'https://triadhomesandliving.com/assets/area-winston-salem.webp' },
+      { address: 'Example property B · Winston-Salem', price: 325000, features: '4 bedrooms · 2 baths · 0.50 acre', notes: 'Synthetic property for design review. No listing photo on file.', url: 'https://triadhomesandliving.com/search/', driveMinutes: 18 }
     ]
   }),
   plan: JSON.stringify({
@@ -76,7 +103,8 @@ createServer(async (request, response) => {
     return;
   }
   let result;
-  if (url.pathname === '/' || url.pathname === '/plan' || url.pathname === '/move-plan/' + id) result = planPage(lead);
+  if (url.pathname === '/open') result = planPage(openLead);
+  else if (url.pathname === '/' || url.pathname === '/plan' || url.pathname === '/move-plan/' + id) result = planPage(lead);
   else if (url.pathname === '/homes' || url.pathname === '/homes/' + id) result = shortlistPage(lead);
   else if (url.pathname === '/intake') result = formPage(url.searchParams.get('city') || '');
   else result = new Response('Preview page not found.', { status: 404 });
