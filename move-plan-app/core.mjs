@@ -1,36 +1,81 @@
 export const OWNER = 'tobymrussell@gmail.com';
 export const ORIGIN = 'https://move.triadhomesandliving.com';
 export const LEGACY_ORIGIN = 'https://move.triadhomesliving.com';
-export const GUIDE = 'https://triadhomesandliving.com/guides/moving-to-lexington-nc/';
+export const GUIDE = 'https://triadhomesandliving.com/guides/moving-to-the-triad-checklist/';
+export const PREAPPROVED = 'Yes, already preapproved';
+export const PREAPPROVAL_FIELD = 'buyer_guide__preapproval_status';
+export const LENDER_FIELD = 'buyer_guide__lender_introduction';
+export const LEGACY_HOME_SEARCH = 'buyer_guide__custom_home_search_request';
+export const CONTACT_CONSENT = 'move_plan_contact_consent';
+export const CONTACT_CONSENT_TEXT = 'I agree that Toby Russell may contact me about my personalized Move Plan.';
+export const BUDGET_FIELD = 'buyer_guide___maximum_home_budget';
+export const BEDROOM_FIELD = 'buyer_guide__minimum_bedrooms';
+export const SEARCH_START = 'move_plan_search_start';
+export function cleanShortlist(items){
+ if(!Array.isArray(items)||items.length>12)throw new Error('Add up to 12 properties.');
+ const sources=new Set();
+ return items.map(item=>{
+  if(!item||typeof item!=='object')throw new Error('Check the property details.');
+  const address=String(item.address??'').trim();
+  const notes=String(item.notes??'').trim();
+  const features=String(item.features??'').trim();
+  const price=item.price===undefined||item.price===''||item.price===null?null:Number(item.price);
+  let source;
+  try{source=new URL(String(item.url??''));}catch{throw new Error('Enter a valid HTTPS listing link.');}
+  if(source.protocol!=='https:'||source.username||source.password||source.href.length>1000)throw new Error('Enter a valid HTTPS listing link.');
+  if(!address||address.length>220||notes.length>600||features.length>180||
+    (price!==null&&(!Number.isInteger(price)||price<1||price>50000000)))throw new Error('Check the property address, price and notes.');
+  if(sources.has(source.origin+source.pathname))throw new Error('Each listing can be added once.');
+  sources.add(source.origin+source.pathname);
+  let driveMinutes=null;
+  if(item.driveMinutes!==undefined&&item.driveMinutes!==null&&String(item.driveMinutes).trim()!==''){
+   driveMinutes=Number(item.driveMinutes);
+   if(!Number.isInteger(driveMinutes)||driveMinutes<1||driveMinutes>240)throw new Error('Check the drive time to work.');
+  }
+  return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{})};
+ });
+}
+export const BUDGET_MIN = 125000;
+export const BUDGET_MAX = 1000000;
+export const BUDGET_STEP = 25000;
+export const BUDGET_UNDER = 'under';
+export const BUDGET_OVER = 'over';
+export const BUDGET_UNSURE = 'unsure';
 export const fields = [
  ['firstname','First name','text'], ['lastname','Last name','text'], ['email','Email','email'], ['phone','Phone (optional)','tel',false],
- ['buyer_guide__area_of_interest','City you’re most interested in','text'],
- ['buyer_guide__moving_from','Where are you moving from?','text'],
+ ['buyer_guide__area_of_interest','Triad city or area you’re most interested in','text'],
+ ['buyer_guide__moving_from','Current state','text',false],
  ['buyer_guide__work_address_or_city','Work address or city','text'],
  ['buyer_guide__maximum_commute_minutes','Maximum one-way commute in minutes','number'],
  ['buyer_guide___everyday_places','Places you visit most','textarea'],
- ['buyer_guide___maximum_home_budget','Maximum home budget','number'],
- ['buyer_guide__minimum_bedrooms','Minimum bedrooms','number'],
- ['buyer_guide__home_type','Home type',['Existing single-family home','New construction single-family home','Townhome','Condo','Open to more than one type']],
- ['buyer_guide__yard_preference','Yard preference',['Low maintenance or little yard','A good-sized yard','An acre or more','Several acres','Open to different lot sizes']],
- ['buyer_guide__main_priority','What matters most?',['A shorter drive to work','Convenience to everyday stops','More home for the money','More yard or land','New construction','A balance of these priorities']],
- ['buyer_guide__preapproval_status','Pre-approval status',['Yes, already preapproved','Not yet','Paying cash']],
- ['buyer_guide__lender_introduction','Would you like a lender introduction?',['Yes, please introduce me to a lender','No, thank you','Not applicable - preapproved or paying cash']],
- ['buyer_guide__moving_timeline','Moving timeline',['Within 3 months','3-6 months','6-12 months','More than a year','Just starting to explore']],
- ['buyer_guide__custom_home_search_request','Would you like a customized home search?',['Yes, please set up my customized search','I would like to talk through my options first','Just the buyer guide for now']],
+ [BUDGET_FIELD,'Maximum home budget','number'],
+ [BEDROOM_FIELD,'Minimum bedrooms','number'],
+ ['buyer_guide__home_type','Home type',['Existing single-family home','New construction single-family home','Townhome','Condo','Open to more than one type'],false],
+ ['buyer_guide__yard_preference','Yard preference',['Low maintenance or little yard','A good-sized yard','An acre or more','Several acres','Open to different lot sizes'],false],
+ ['buyer_guide__main_priority','What matters most?',['A shorter drive to work','Convenience to everyday stops','More home for the money','More yard or land','New construction','A balance of these priorities'],false],
+ [PREAPPROVAL_FIELD,'Pre-approval status',[PREAPPROVED,'Not yet','Paying cash'],false],
+ [LENDER_FIELD,'Would you like a lender introduction?',['Yes, please introduce me to a lender','No, thank you','Not applicable - preapproved or paying cash'],false],
+ ['buyer_guide__moving_timeline','Moving timeline',['Within 3 months','3-6 months','6-12 months','More than a year','Just starting to explore'],false],
  ['buyer_guide__must_haves_and_routine','Anything else about the home or your routine?','textarea',false]
 ];
 export function cleanInput(input) {
+ if (input?.[CONTACT_CONSENT] !== 'yes') throw new Error('Please agree that Toby Russell may contact you about your personalized Move Plan.');
  const out = {};
  for (const [key,label,type,required = true] of fields) {
+  if (key === LENDER_FIELD && out[PREAPPROVAL_FIELD] === PREAPPROVED) {
+   out[key] = '';
+   continue;
+  }
   let value = String(input[key] ?? '').trim();
   if (value.length > (type === 'textarea' ? 2000 : 300)) throw new Error(`${label} is too long.`);
   if (required && !value) throw new Error(`Please fill in ${label.toLowerCase()}.`);
-  if (Array.isArray(type) && !type.includes(value)) throw new Error(`Please choose ${label.toLowerCase()}.`);
-  if (type === 'number') {
+  if (Array.isArray(type) && value && !type.includes(value)) throw new Error(`Please choose ${label.toLowerCase()}.`);
+  const flexibleBudget = key === BUDGET_FIELD && [BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE].includes(value);
+  if (type === 'number' && !flexibleBudget) {
    const number = Number(value);
-   const max = key.includes('budget') ? 50000000 : key.includes('bedrooms') ? 30 : 240;
-   if (!Number.isFinite(number) || number < 1 || number > max || !Number.isInteger(number)) throw new Error(`Please check ${label.toLowerCase()}.`);
+   const max = key === BUDGET_FIELD ? 50000000 : key === BEDROOM_FIELD ? 30 : 240;
+   const min = key === BEDROOM_FIELD ? 0 : 1;
+   if (!Number.isInteger(number) || number < min || number > max) throw new Error(`Please check ${label.toLowerCase()}.`);
    value = String(number);
   }
   out[key] = value;
@@ -43,10 +88,55 @@ export function cleanInput(input) {
   out.phone = digits;
  }
  if (/^(home|home work|work from home|n\/?a|none)$/i.test(out.buyer_guide__work_address_or_city)) throw new Error('Please enter your work city or street address so Toby can compare routes.');
+ const searchStart=String(input[SEARCH_START]??'').trim();
+ if(searchStart.length>300)throw new Error('The search starting point is too long.');
+ if(searchStart)out[SEARCH_START]=searchStart;
  return out;
 }
+export const UNPINNED = "Couldn't pin this one, Toby will check it.";
+const PLACE_LIMIT = 12;
+export function parsePlaces(text) {
+ const places = [];
+ const seen = new Set();
+ for (const line of String(text ?? '').split(/[\n\r;]+/)) {
+  for (const piece of line.split(',')) {
+   const name = piece.trim().replace(/^[-*•·]\s*/, '');
+   if (!name) continue;
+   const key = name.toLowerCase();
+   if (seen.has(key)) continue;
+   seen.add(key);
+   places.push(name);
+  }
+ }
+ return {places: places.slice(0, PLACE_LIMIT), omitted: places.slice(PLACE_LIMIT)};
+}
+export function withNamedStops(trip, rawText) {
+ const parsed = parsePlaces(rawText);
+ const base = trip || {destinations: []};
+ const destinations = [...(base.destinations || [])];
+ const foundPlaces = destinations.filter(d => d.kind === 'place' || (!d.kind && (d.input || d.name)));
+ const others = destinations.filter(d => d.kind && d.kind !== 'place');
+ const used = new Set();
+ const match = name => {
+  const key = name.toLowerCase();
+  const index = foundPlaces.findIndex((place, i) => !used.has(i) && String(place.input || place.name || '').trim().toLowerCase() === key);
+  if (index < 0) return null;
+  used.add(index);
+  return foundPlaces[index];
+ };
+ const rows = [];
+ for (const name of [...parsed.places, ...parsed.omitted]) {
+  const found = match(name);
+  if (!found || found.unmatched || !Number.isFinite(Number(found.lat))) rows.push({kind: 'place', name, input: name, unmatched: true, label: found?.label || ''});
+  else rows.push({...found, kind: 'place', name: found.name || name, input: found.input || name, unmatched: false});
+ }
+ foundPlaces.forEach((place, index) => { if (!used.has(index)) rows.push(place); });
+ return {...base, destinations: [...rows, ...others]};
+}
 export function buyer(data) {
- return {first:data.firstname, last:data.lastname,email:data.email,city:data.buyer_guide__area_of_interest, work:data.buyer_guide__work_address_or_city,commute:Number(data.buyer_guide__maximum_commute_minutes),budget:Number(data.buyer_guide___maximum_home_budget),beds:Number(data.buyer_guide__minimum_bedrooms),home:data.buyer_guide__home_type,yard:data.buyer_guide__yard_preference,priority:data.buyer_guide__main_priority,places:data.buyer_guide___everyday_places.split(',').map(x=>x.trim()).filter(Boolean).slice(0,5),timeline:data.buyer_guide__moving_timeline,preapproval:data.buyer_guide__preapproval_status,search:data.buyer_guide__custom_home_search_request,lender:data.buyer_guide__lender_introduction};
+ const budgetChoice = data[BUDGET_FIELD];
+ const budget = budgetChoice === BUDGET_UNDER ? BUDGET_MIN-1 : [BUDGET_OVER,BUDGET_UNSURE].includes(budgetChoice) ? null : Number(budgetChoice);
+ return {first:data.firstname, last:data.lastname,email:data.email,city:data.buyer_guide__area_of_interest, work:data.buyer_guide__work_address_or_city,commute:Number(data.buyer_guide__maximum_commute_minutes),budget,budgetChoice,beds:Number(data[BEDROOM_FIELD]),home:data.buyer_guide__home_type||'Open to more than one type',yard:data.buyer_guide__yard_preference||'Open to different lot sizes',priority:data.buyer_guide__main_priority||'A balance of these priorities',places:parsePlaces(data.buyer_guide___everyday_places||'').places,timeline:data.buyer_guide__moving_timeline,preapproval:data[PREAPPROVAL_FIELD],search:data[LEGACY_HOME_SEARCH]||'',lender:data[LENDER_FIELD]||''};
 }
 export function distance(a,b) {
  const radians = n=>n*Math.PI/180;
@@ -55,9 +145,72 @@ export function distance(a,b) {
  return 3958.8*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));
 }
 export const cityKey = text => text.toLowerCase().replace(/[^a-z]/g,'').replace(/northcarolina$|nc$/,'').replace('winstonsalem','winston');
+const PLACE_LABELS = [
+ ['winston salem','Winston-Salem'],['high point','High Point'],['rural hall','Rural Hall'],['oak ridge','Oak Ridge'],['bermuda run','Bermuda Run'],
+ ['kernersville','Kernersville'],['thomasville','Thomasville'],['lexington','Lexington'],['greensboro','Greensboro'],['archdale','Archdale'],
+ ['trinity','Trinity'],['wallburg','Wallburg'],['welcome','Welcome'],['midway','Midway'],['denton','Denton'],['asheboro','Asheboro'],
+ ['summerfield','Summerfield'],['clemmons','Clemmons'],['lewisville','Lewisville'],['walkertown','Walkertown'],['jamestown','Jamestown'],['mocksville','Mocksville']
+];
+export function polishProse(text){
+ let out=String(text??'');
+ for(const [key,label] of PLACE_LABELS){
+  const pattern=key.split(' ').join('[\\s-]+');
+  out=out.replace(new RegExp(`\\b${pattern}\\b`,'gi'),label);
+ }
+ return out;
+}
+export function displayName(value){
+ return String(value??'').trim().replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g,word=>word.charAt(0).toUpperCase()+word.slice(1).toLowerCase());
+}
+export function displayPlace(value){
+ const text=String(value??'').replace(/\s+/g,' ').trim();
+ if(!text)return '';
+ const known=polishProse(text);
+ if(/[A-Z]/.test(text))return known;
+ return known.replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g,word=>{
+  if(word.toLowerCase()==='nc')return 'NC';
+  if(word!==word.toLowerCase())return word;
+  return word.charAt(0).toUpperCase()+word.slice(1).toLowerCase();
+ });
+}
+export function openingLine(welcome){
+ let text=String(welcome??'').trim().replace(/^(?:hi|hello|hey)\b[^,.\n]*[,.]?\s*/i,'').trim();
+ text=polishProse(text).trim();
+ if(!text)return '';
+ return text.charAt(0).toUpperCase()+text.slice(1);
+}
+const LISTING_PORTAL=/(^|\.)(zillow|trulia|redfin|realtor|homes)\.com$/i;
+const OWN_LISTING_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com']);
+function httpsUrl(url){
+ try{
+  const parsed=new URL(String(url??'').trim());
+  if(parsed.protocol!=='https:'||parsed.username||parsed.password)return null;
+  return parsed;
+ }catch{return null;}
+}
+export function isListingPortal(url){
+ const parsed=httpsUrl(url);
+ return LISTING_PORTAL.test(parsed?parsed.hostname:String(url??''));
+}
+// Buyer-facing listing links stay on Toby's site, or on a host he configures per plan.
+// Portal URLs are kept in the database for his review and are never written into the buyer page.
+export function buyerFacingUrl(url,propertySite=''){
+ const listing=httpsUrl(url);
+ if(!listing||isListingPortal(listing.href))return '';
+ const host=listing.hostname.toLowerCase();
+ if(OWN_LISTING_HOSTS.has(host))return listing.href;
+ const site=httpsUrl(propertySite);
+ if(site&&!isListingPortal(site.href)&&host===site.hostname.toLowerCase())return listing.href;
+ return '';
+}
+export function buyerSearchUrl(propertySite=''){
+ const site=httpsUrl(propertySite);
+ if(site&&!isListingPortal(site.href))return site.href;
+ return 'https://triadhomesandliving.com/search/';
+}
 export function eligible(area,b,now=Date.now()) {
  if (!area.active || !area.source || !Number.isFinite(Date.parse(area.checkedAt)) || Date.parse(area.checkedAt)>now+86400000 || now - Date.parse(area.checkedAt)>30*86400000 || !Number.isFinite(area.lat) || !Number.isFinite(area.lon)) return false;
- if (!(area.price>0) || area.price>b.budget || area.beds<b.beds) return false;
+ if (!(area.price>0) || (b.budget!==null && area.price>b.budget) || area.beds<b.beds) return false;
  if (!b.home.startsWith('Open') && area.homeType!==b.home && !(area.homeType==='Single-family home' && b.home.includes('single-family'))) return false;
  const minLot = {'A good-sized yard':0.25,'An acre or more':1,'Several acres':3}[b.yard] || 0;
  if (minLot && !(area.acres>=minLot)) return false;
@@ -98,8 +251,20 @@ export function validateArea(input) {
 export function approvalProblems(plan,b) {
  const problems=[];
  if (!plan?.welcome?.trim()) problems.push('Add a personal welcome.');
- if ((plan?.areas?.length||0)<4) problems.push('Choose at least four supported sample locations.');
- if (!plan?.areas?.some(a=>a.group==='Nearby option')) problems.push('Include a nearby-city option.');
+ if(plan?.tripGuide){
+  const {origin,search,commute,destinations}=plan.tripGuide;
+  if(!origin||!plan.work)problems.push('Confirm the workplace and distance starting point.');
+  if(!search)problems.push('Confirm the buyer’s search area.');
+  if(!commute?.path?.coordinates?.length||!Number.isFinite(commute?.miles)||!Number.isFinite(commute?.minutes))problems.push('Calculate the road route from the search area to work.');
+  if(!destinations?.some(d=>Number.isFinite(d.miles)))problems.push('Calculate a drive to a regular stop or a recommended area.');
+  if(b?.places){
+   const pinned=new Set((destinations||[]).filter(d=>d.kind==='place'&&!d.unmatched&&Number.isFinite(Number(d.lat))).map(d=>String(d.input||d.name||'').trim().toLowerCase()));
+   for(const name of b.places) if(!pinned.has(name.toLowerCase())) problems.push(`Pin “${name}” before approving. ${UNPINNED}`);
+  }
+ }else{
+  if ((plan?.areas?.length||0)<4) problems.push('Choose at least four supported sample locations.');
+  if (!plan?.areas?.some(a=>a.group==='Nearby option')) problems.push('Include a nearby-city option.');
+ }
  for (const a of plan?.areas||[]) {
   try{validateArea(a);}catch{problems.push('Check the sample location data.');}
   if(b&&(!eligible(a,b)||a.workRoute?.minutes>b.commute))problems.push('A location no longer fits the buyer’s criteria.');
