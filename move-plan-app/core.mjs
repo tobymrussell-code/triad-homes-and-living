@@ -93,10 +93,50 @@ export function cleanInput(input) {
  if(searchStart)out[SEARCH_START]=searchStart;
  return out;
 }
+export const UNPINNED = "Couldn't pin this one, Toby will check it.";
+const PLACE_LIMIT = 12;
+export function parsePlaces(text) {
+ const places = [];
+ const seen = new Set();
+ for (const line of String(text ?? '').split(/[\n\r;]+/)) {
+  for (const piece of line.split(',')) {
+   const name = piece.trim().replace(/^[-*•·]\s*/, '');
+   if (!name) continue;
+   const key = name.toLowerCase();
+   if (seen.has(key)) continue;
+   seen.add(key);
+   places.push(name);
+  }
+ }
+ return {places: places.slice(0, PLACE_LIMIT), omitted: places.slice(PLACE_LIMIT)};
+}
+export function withNamedStops(trip, rawText) {
+ const parsed = parsePlaces(rawText);
+ const base = trip || {destinations: []};
+ const destinations = [...(base.destinations || [])];
+ const foundPlaces = destinations.filter(d => d.kind === 'place' || (!d.kind && (d.input || d.name)));
+ const others = destinations.filter(d => d.kind && d.kind !== 'place');
+ const used = new Set();
+ const match = name => {
+  const key = name.toLowerCase();
+  const index = foundPlaces.findIndex((place, i) => !used.has(i) && String(place.input || place.name || '').trim().toLowerCase() === key);
+  if (index < 0) return null;
+  used.add(index);
+  return foundPlaces[index];
+ };
+ const rows = [];
+ for (const name of [...parsed.places, ...parsed.omitted]) {
+  const found = match(name);
+  if (!found || found.unmatched || !Number.isFinite(Number(found.lat))) rows.push({kind: 'place', name, input: name, unmatched: true, label: found?.label || ''});
+  else rows.push({...found, kind: 'place', name: found.name || name, input: found.input || name, unmatched: false});
+ }
+ foundPlaces.forEach((place, index) => { if (!used.has(index)) rows.push(place); });
+ return {...base, destinations: [...rows, ...others]};
+}
 export function buyer(data) {
  const budgetChoice = data[BUDGET_FIELD];
  const budget = budgetChoice === BUDGET_UNDER ? BUDGET_MIN-1 : [BUDGET_OVER,BUDGET_UNSURE].includes(budgetChoice) ? null : Number(budgetChoice);
- return {first:data.firstname, last:data.lastname,email:data.email,city:data.buyer_guide__area_of_interest, work:data.buyer_guide__work_address_or_city,commute:Number(data.buyer_guide__maximum_commute_minutes),budget,budgetChoice,beds:Number(data[BEDROOM_FIELD]),home:data.buyer_guide__home_type||'Open to more than one type',yard:data.buyer_guide__yard_preference||'Open to different lot sizes',priority:data.buyer_guide__main_priority||'A balance of these priorities',places:data.buyer_guide___everyday_places.split(',').map(x=>x.trim()).filter(Boolean).slice(0,5),timeline:data.buyer_guide__moving_timeline,preapproval:data[PREAPPROVAL_FIELD],search:data[LEGACY_HOME_SEARCH]||'',lender:data[LENDER_FIELD]||''};
+ return {first:data.firstname, last:data.lastname,email:data.email,city:data.buyer_guide__area_of_interest, work:data.buyer_guide__work_address_or_city,commute:Number(data.buyer_guide__maximum_commute_minutes),budget,budgetChoice,beds:Number(data[BEDROOM_FIELD]),home:data.buyer_guide__home_type||'Open to more than one type',yard:data.buyer_guide__yard_preference||'Open to different lot sizes',priority:data.buyer_guide__main_priority||'A balance of these priorities',places:parsePlaces(data.buyer_guide___everyday_places||'').places,timeline:data.buyer_guide__moving_timeline,preapproval:data[PREAPPROVAL_FIELD],search:data[LEGACY_HOME_SEARCH]||'',lender:data[LENDER_FIELD]||''};
 }
 export function distance(a,b) {
  const radians = n=>n*Math.PI/180;
@@ -217,6 +257,10 @@ export function approvalProblems(plan,b) {
   if(!search)problems.push('Confirm the buyer’s search area.');
   if(!commute?.path?.coordinates?.length||!Number.isFinite(commute?.miles)||!Number.isFinite(commute?.minutes))problems.push('Calculate the road route from the search area to work.');
   if(!destinations?.some(d=>Number.isFinite(d.miles)))problems.push('Calculate a drive to a regular stop or a recommended area.');
+  if(b?.places){
+   const pinned=new Set((destinations||[]).filter(d=>d.kind==='place'&&!d.unmatched&&Number.isFinite(Number(d.lat))).map(d=>String(d.input||d.name||'').trim().toLowerCase()));
+   for(const name of b.places) if(!pinned.has(name.toLowerCase())) problems.push(`Pin “${name}” before approving. ${UNPINNED}`);
+  }
  }else{
   if ((plan?.areas?.length||0)<4) problems.push('Choose at least four supported sample locations.');
   if (!plan?.areas?.some(a=>a.group==='Nearby option')) problems.push('Include a nearby-city option.');

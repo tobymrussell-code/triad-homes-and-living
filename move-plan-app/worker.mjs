@@ -1,5 +1,5 @@
 import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist,displayName,isListingPortal} from './core.mjs';
-import {generatePlan} from './engine.mjs';
+import {generatePlan,locate,localBounds} from './engine.mjs';
 import {page,formPage,thanksPage,authPage,planPage,adminPage,reviewSummary,clientScript,mapScript,shortlistPage} from './views.mjs';
 const now=()=>Date.now();
 export const token=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join('');
@@ -170,6 +170,36 @@ async function adminAPI(request,env,ctx,path){
     if(isListingPortal(parsed.href))throw new HttpError(400,'Use your own site. Listing portals are not shown to buyers.');
     data.move_plan_property_site=parsed.href;
    }else delete data.move_plan_property_site;
+  }
+  if(Array.isArray(body.placeFixes)){
+   if(body.placeFixes.length>12)throw new HttpError(400,'Check the stop corrections.');
+   const anchors=[body.plan?.tripGuide?.search,body.plan?.work].filter(point=>Number.isFinite(Number(point?.lat))&&Number.isFinite(Number(point?.lon)));
+   const resolved=[];
+   for(const fix of body.placeFixes){
+    const input=String(fix?.input??'').trim();
+    const correction=String(fix?.correction??'').trim();
+    if(!correction)continue;
+    if(!input||input.length>300||correction.length>300)throw new HttpError(400,'Check the stop corrections.');
+    const geo=await locate(env.DB,correction,localBounds(anchors[0]),anchors).catch(()=>null);
+    if(!geo)throw new HttpError(400,`Couldn't find “${correction}”. Add a street or a city and try again.`);
+    resolved.push({input,correction,geo});
+   }
+   const prior=Array.isArray(data.move_plan_place_fixes)?data.move_plan_place_fixes:[];
+   const merged=new Map(prior.filter(fix=>fix?.input&&fix?.correction).map(fix=>[String(fix.input),{input:String(fix.input),correction:String(fix.correction)}]));
+   for(const fix of resolved){
+    merged.set(fix.input,{input:fix.input,correction:fix.correction});
+    const patched={...fix.geo,input:fix.input,name:fix.input,kind:'place',unmatched:false};
+    const destinations=body.plan.tripGuide?.destinations||[];
+    const dest=destinations.find(item=>(item.input||item.name)===fix.input);
+    if(dest)Object.assign(dest,patched);else destinations.push(patched);
+    if(body.plan.tripGuide)body.plan.tripGuide.destinations=destinations;
+    const places=body.plan.places||[];
+    const place=places.find(item=>item.input===fix.input);
+    if(place)Object.assign(place,patched);else places.push(patched);
+    body.plan.places=places;
+    body.plan.warnings=(body.plan.warnings||[]).filter(warning=>!String(warning).includes(fix.input));
+   }
+   data.move_plan_place_fixes=[...merged.values()];
   }
   const row=await env.DB.prepare("UPDATE leads SET plan=?,note=?,data=?,status='DRAFT',revision=revision+1,updated_at=? WHERE id=? AND revision=? RETURNING revision").bind(JSON.stringify(body.plan),body.note,JSON.stringify(data),now(),lead.id,lead.revision).first();
   if(!row)throw new HttpError(409,'This draft changed. Reload it.');await audit(env,lead.id,'draft_edited');return json({ok:true,revision:row.revision});

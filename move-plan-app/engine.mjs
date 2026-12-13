@@ -1,4 +1,4 @@
-import {buyer,eligible,rankAndChoose,distance,cityKey,SEARCH_START,displayName,displayPlace} from './core.mjs';
+import {buyer,eligible,rankAndChoose,distance,cityKey,SEARCH_START,displayName,displayPlace,parsePlaces} from './core.mjs';
 const HEADERS={'User-Agent':'TobyRussellMovePlans/1.0 (tobymrussell@gmail.com)','Accept':'application/json'};
 const TRIAD_BOUNDS='-81.35,36.65,-79.25,35.38';
 const routeMetrics=(seconds,meters)=>({
@@ -6,6 +6,15 @@ const routeMetrics=(seconds,meters)=>({
  miles:Number.isFinite(meters)&&meters>=0?Math.round(meters/160.9344)/10:null
 });
 export const localBounds=p=>p?`${p.lon-0.75},${p.lat+0.6},${p.lon+0.75},${p.lat-0.6}`:TRIAD_BOUNDS;
+export const tightBounds=p=>p?`${p.lon-0.28},${p.lat+0.22},${p.lon+0.28},${p.lat-0.22}`:TRIAD_BOUNDS;
+const CHAINS=[[/^(?:the\s+)?home\s*depot$/i,'Home Depot'],[/^(?:the\s+)?lowe['’]?s$/i,"Lowe's"],[/^(?:the\s+)?walmart$/i,'Walmart'],[/^(?:the\s+)?publix$/i,'Publix'],[/^(?:the\s+)?harris\s*teeter$/i,'Harris Teeter'],[/^(?:the\s+)?food\s*lion$/i,'Food Lion'],[/^(?:the\s+)?aldi$/i,'Aldi'],[/^(?:the\s+)?lidl$/i,'Lidl'],[/^(?:the\s+)?starbucks$/i,'Starbucks'],[/^(?:the\s+)?target$/i,'Target'],[/^(?:the\s+)?costco$/i,'Costco'],[/^(?:the\s+)?kroger$/i,'Kroger'],[/^(?:the\s+)?trader\s*joe['’]?s$/i,"Trader Joe's"],[/^(?:the\s+)?whole\s*foods$/i,'Whole Foods'],[/^(?:the\s+)?cvs$/i,'CVS'],[/^(?:the\s+)?walgreens$/i,'Walgreens']];
+export function chainQuery(text,city){
+ const label=CHAINS.find(([pattern])=>pattern.test(String(text||'').trim()))?.[1];
+ if(!label)return '';
+ const town=String(city||'').replace(/,?\s*(nc|north carolina)\b/ig,'').replace(/\s+/g,' ').trim();
+ if(town.length<2)return '';
+ return `${label}, ${displayPlace(town)}, NC`;
+}
 export function placeLookupKey(text,viewbox,anchors){
  const q=String(text??'').slice(0,300).toLowerCase();
  const list=[].concat(anchors??[]).filter(a=>a&&Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon)));
@@ -85,7 +94,9 @@ async function buildTripGuide(db,{searchStart,work,search,places,comparisonCitie
    });
   }catch{warnings.push('The driving route from the search area to work could not be calculated.');}
  }
- const destinations=places.map(p=>({...p,kind:'place',name:p.input}));
+ const located=places.filter(p=>!p.unmatched&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
+ const missed=places.filter(p=>!located.includes(p));
+ const destinations=located.map(p=>({...p,kind:'place',name:p.input||p.name,unmatched:false}));
  for(const name of comparisonCities||[]){
   try{
    const match=await locate(db,ncQuery(name),TRIAD_BOUNDS);
@@ -98,7 +109,25 @@ async function buildTripGuide(db,{searchStart,work,search,places,comparisonCitie
    destinations.forEach((p,i)=>Object.assign(p,routeMetrics(matrix.durations[0][i],matrix.distances[0][i])));
   }catch{warnings.push('Distances from the starting point could not be calculated.');}
  }
+ for(const place of missed) destinations.push({input:place.input,name:place.input||place.name,kind:'place',unmatched:true,label:place.label||''});
  return {origin,originKind,search,searchKind:searchStart?'address':'city',commute,destinations};
+}
+async function locateStop(db,buyerText,anchors,city,workText){
+ const hits=[];
+ const box=localBounds(anchors[0]);
+ const primary=await locate(db,buyerText,box,anchors).catch(()=>null);
+ if(primary) hits.push({...primary,input:buyerText});
+ const queries=[chainQuery(buyerText,city)];
+ if(workText&&!/^\d/.test(String(workText).trim())) queries.push(chainQuery(buyerText,workText));
+ for(const query of [...new Set(queries.filter(Boolean))]){
+  if(query.toLowerCase()===String(buyerText).trim().toLowerCase()) continue;
+  let hit=await locate(db,query,tightBounds(anchors[0]),anchors).catch(()=>null);
+  if(!hit) hit=await locate(db,query,box,anchors).catch(()=>null);
+  if(hit) hits.push({...hit,input:buyerText});
+ }
+ const best=preferNearestPlace(hits,anchors);
+ if(!best) return {input:buyerText,unmatched:true,label:''};
+ return {...best,input:buyerText,unmatched:false};
 }
 export async function generatePlan(env,lead) {
  const data=JSON.parse(lead.data),b=buyer(data),warnings=[];
@@ -112,15 +141,25 @@ export async function generatePlan(env,lead) {
  const search=await locate(env.DB,ncQuery(searchStart||b.city),TRIAD_BOUNDS).catch(()=>null);
  const anchors=[search,work].filter(Boolean);
  const places=[];
- for(const place of b.places) {
-  const geo=await locate(env.DB,place,localBounds(anchors[0]),anchors).catch(()=>null);
-  if(geo) places.push(geo); else warnings.push(`Confirm the location for “${place}”.`);
+ const fixes=new Map((Array.isArray(data.move_plan_place_fixes)?data.move_plan_place_fixes:[]).filter(fix=>fix&&fix.input&&fix.correction).map(fix=>[String(fix.input).trim().toLowerCase(),String(fix.correction).trim()]));
+ const parsed=parsePlaces(data.buyer_guide___everyday_places||'');
+ for(const place of [...parsed.places,...parsed.omitted]) {
+  const correction=fixes.get(place.toLowerCase());
+  let geo=null;
+  if(correction){
+   geo=await locate(env.DB,correction,localBounds(anchors[0]),anchors).catch(()=>null);
+   if(geo) geo={...geo,input:place,unmatched:false};
+  }
+  if(!geo) geo=await locateStop(env.DB,place,anchors,b.city,b.work);
+  places.push(geo);
+  if(geo.unmatched) warnings.push(`Couldn't pin “${place}”, Toby will check it.`);
  }
  let candidates=[];
  if(work&&eligibleAreas.length) {
   try {
-   const matrix=await routeTable(env.DB,eligibleAreas,[work,...places]);
-   candidates=eligibleAreas.map((a,i)=>({...a,workRoute:{...routeMetrics(matrix.durations[i][0],matrix.distances[i][0]),checkedAt:matrix.checkedAt,source:'OSRM road routing · OpenStreetMap',approximate:work.approximate},stopMinutes:matrix.durations[i].slice(1).reduce((sum,n)=>sum+(n||0)/60,0),stops:places.map((p,j)=>({label:p.input,...routeMetrics(matrix.durations[i][j+1],matrix.distances[i][j+1])}))})).filter(a=>a.workRoute.miles!==null&&a.workRoute.minutes>0&&a.workRoute.minutes<=b.commute);
+   const locatedPlaces=places.filter(p=>!p.unmatched&&Number.isFinite(Number(p.lat)));
+   const matrix=await routeTable(env.DB,eligibleAreas,[work,...locatedPlaces]);
+   candidates=eligibleAreas.map((a,i)=>({...a,workRoute:{...routeMetrics(matrix.durations[i][0],matrix.distances[i][0]),checkedAt:matrix.checkedAt,source:'OSRM road routing · OpenStreetMap',approximate:work.approximate},stopMinutes:matrix.durations[i].slice(1).reduce((sum,n)=>sum+(n||0)/60,0),stops:locatedPlaces.map((p,j)=>({label:p.input,...routeMetrics(matrix.durations[i][j+1],matrix.distances[i][j+1])}))})).filter(a=>a.workRoute.miles!==null&&a.workRoute.minutes>0&&a.workRoute.minutes<=b.commute);
   } catch {warnings.push('Road routing is unavailable. Retry generation before approval.');}
  }
  const areas=rankAndChoose(candidates,b);

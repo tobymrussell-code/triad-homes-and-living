@@ -4,8 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{drain} from './worker.mjs';
 import {reviewSummary,planPage} from './views.mjs';
-import {generatePlan,locate,localBounds,placeLookupKey,preferNearestPlace} from './engine.mjs';
-import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl} from './core.mjs';
+import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery} from './engine.mjs';
+import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops} from './core.mjs';
 class D1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));}
  prepare(sql){const db=this.db;let args=[];return {bind(...values){args=values;return this;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){const x=db.prepare(sql).run(...args);return {meta:{changes:Number(x.changes)}};}};}
@@ -252,6 +252,69 @@ test('optional answers, budget choices and historical data work with plan matchi
  const legacyReview=reviewSummary({id:'historical',data:{...sample,[CONTACT_CONSENT]:undefined,[LEGACY_HOME_SEARCH]:'Just the buyer guide for now'}});
  assert.match(legacyReview,/Just the buyer guide for now/);
  assert.match(legacyReview,/Move Plan contact permission<\/dt><dd>Not recorded/);
+});
+test('named stops stay on the plan, chains use the nearest store, and an unmatched place is flagged',async()=>{
+ assert.deepEqual(parsePlaces('Food Lion, Lexington NC').places,['Food Lion','Lexington NC']);
+ assert.deepEqual(parsePlaces('home depot\nHarris Teeter, Publix').places,['home depot','Harris Teeter','Publix']);
+ assert.equal(chainQuery('home depot','Winston-Salem, NC'),'Home Depot, Winston-Salem, NC');
+ assert.equal(chainQuery('walmart','Kernersville, NC'),'Walmart, Kernersville, NC');
+ const raw='home depot\nHarris Teeter\nPublix';
+ const reconciled=withNamedStops({destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.2,label:'The Home Depot'}]},raw);
+ assert.deepEqual(reconciled.destinations.filter(stop=>stop.unmatched).map(stop=>stop.name),['Harris Teeter','Publix']);
+ const shown=await planPage({id:'c'.repeat(64),status:'DRAFT',data:JSON.stringify({...sample,buyer_guide___everyday_places:raw,buyer_guide__area_of_interest:'Winston-Salem, NC'}),plan:JSON.stringify({welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville, NC'},tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville, NC'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem, NC'},commute:{miles:10,minutes:16},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.2,label:'The Home Depot, Winston-Salem',miles:8,minutes:14}]}})}).text();
+ assert.match(shown,/home depot/i);
+ assert.match(shown,/Harris Teeter/);
+ assert.match(shown,/Publix/);
+ assert.match(shown,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
+ const review=reviewSummary({id:'c'.repeat(64),data:{...sample,buyer_guide___everyday_places:raw},plan:{welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville'},tripGuide:{originKind:'work',origin:{label:'Kernersville',lat:36.12,lon:-80.07},commute:{miles:10,minutes:16},destinations:[{kind:'place',input:'home depot',name:'home depot',lat:36.1,lon:-80.2,label:'Depot'}]}},note:''});
+ assert.match(review,/Stops to correct before approval/);
+ assert.match(review,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
+ assert.match(review,/data-place-fix="Harris Teeter"/);
+ assert.match(review,/data-place-fix="Publix"/);
+ const db=new D1();
+ const work={lat:36.12,lon:-80.07,label:'Kernersville, NC',input:'Kernersville, NC',approximate:false};
+ const searchPoint={lat:36.1,lon:-80.24,label:'Winston-Salem, NC',input:'Winston-Salem, NC',approximate:true};
+ const far={lat:36.068,lon:-79.82,label:'The Home Depot, Greensboro',input:'home depot',approximate:true};
+ const near={lat:36.099,lon:-80.25,label:'The Home Depot, Winston-Salem',input:'Home Depot, Winston-Salem, NC',approximate:true};
+ const walmart={lat:36.08,lon:-80.26,label:'Walmart, Winston-Salem',input:'walmart',approximate:true};
+ const anchors=[searchPoint,work];
+ const box=localBounds(searchPoint);
+ const tight=tightBounds(searchPoint);
+ async function seed(query,bounds,points,value){
+  await db.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind(placeLookupKey(query,bounds,points),JSON.stringify(value),Date.now()+1e8).run();
+ }
+ await seed('Kernersville, NC','',null,work);
+ await seed('Winston-Salem, NC','-81.35,36.65,-79.25,35.38',null,searchPoint);
+ await seed('home depot',box,anchors,far);
+ await seed('Home Depot, Winston-Salem, NC',tight,anchors,near);
+ await seed('Home Depot, Kernersville, NC',tight,anchors,null);
+ await seed('Home Depot, Kernersville, NC',box,anchors,null);
+ await seed('walmart',box,anchors,walmart);
+ for(const query of ['Walmart, Winston-Salem, NC','Walmart, Kernersville, NC']){
+  await seed(query,tight,anchors,null);
+  await seed(query,box,anchors,null);
+ }
+ await seed('mystery shop',box,anchors,null);
+ const commute={minutes:16,miles:10.7,path:{type:'LineString',coordinates:[[searchPoint.lon,searchPoint.lat],[work.lon,work.lat]]},checkedAt:new Date().toISOString()};
+ await db.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind(`guide-route:${searchPoint.lon},${searchPoint.lat};${work.lon},${work.lat}`,JSON.stringify(commute),Date.now()+1e8).run();
+ const matrixKey=`matrix:${work.lon},${work.lat};${near.lon},${near.lat};${walmart.lon},${walmart.lat}`;
+ await db.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind(matrixKey,JSON.stringify({durations:[[600,660]],distances:[[9000,10000]],checkedAt:new Date().toISOString()}),Date.now()+1e8).run();
+ const data={...sample,buyer_guide__area_of_interest:'Winston-Salem, NC',buyer_guide__work_address_or_city:'Kernersville, NC',buyer_guide___everyday_places:'home depot\nwalmart\nmystery shop',buyer_guide__maximum_commute_minutes:'40'};
+ const env={DB:db,AI:{run:async()=>({response:JSON.stringify({welcome:'Here is your plan.',notes:[]})})}};
+ const plan=await generatePlan(env,{data:JSON.stringify(data)});
+ const stops=plan.tripGuide.destinations.filter(stop=>stop.kind==='place');
+ assert.deepEqual(stops.map(stop=>stop.input),['home depot','walmart','mystery shop']);
+ assert.match(stops[0].label,/Winston-Salem/);
+ assert.equal(stops[0].unmatched,false);
+ assert.equal(stops[2].unmatched,true);
+ assert.ok(plan.warnings.some(warning=>/mystery shop/i.test(warning)&&/pin/i.test(warning)));
+ assert.ok(approvalProblems(plan,buyer(data)).some(problem=>/mystery shop/i.test(problem)));
+ const html=await planPage({id:'d'.repeat(64),status:'DRAFT',data:JSON.stringify(data),plan:JSON.stringify(plan)}).text();
+ assert.match(html,/home depot/i);
+ assert.match(html,/walmart/i);
+ assert.match(html,/mystery shop/i);
+ assert.match(html,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
+ assert.doesNotMatch(html,/Greensboro/);
 });
 test('stale evidence, budget, yard and separation prevent unsupported matches',()=>{
  const b={budget:400000,beds:3,home:'Existing single-family home',yard:'An acre or more',city:'Lexington',priority:'A shorter drive to work'};
