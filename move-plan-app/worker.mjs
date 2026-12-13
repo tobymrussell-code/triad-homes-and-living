@@ -1,4 +1,4 @@
-import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist} from './core.mjs';
+import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist,displayName,isListingPortal} from './core.mjs';
 import {generatePlan} from './engine.mjs';
 import {page,formPage,thanksPage,authPage,planPage,adminPage,reviewSummary,clientScript,mapScript,shortlistPage} from './views.mjs';
 const now=()=>Date.now();
@@ -77,6 +77,12 @@ export async function drain(env){
     if(job.type==='plan'){
      const lead=await env.DB.prepare('SELECT status,revision FROM leads WHERE id=?').bind(job.lead_id).first();
      if(!lead||lead.status!=='APPROVED'||lead.revision!==payload.revision){await env.DB.prepare("UPDATE outbox SET state='cancelled',updated_at=? WHERE id=?").bind(now(),job.id).run();continue;}
+     // Mint the one-time link when the email is sent, so a scheduled delivery is still openable.
+     // Same hashed, single-use token as email confirmation. Seven days covers a buyer who opens it later.
+     const raw=token(),digest=await hash(raw);
+     await env.DB.prepare('INSERT INTO auth_tokens(hash,purpose,subject,expires_at) VALUES(?,?,?,?)').bind(digest,'verify',job.lead_id,now()+7*86400000).run();
+     const openLink=`${ORIGIN}/verify#token=${raw}`;
+     payload.text=payload.text.includes('{{PLAN_LINK}}')?payload.text.replaceAll('{{PLAN_LINK}}',openLink):payload.text+`\n\nOpen your plan directly. This link works once:\n${openLink}\n`;
     }
     const sent=await env.EMAIL.send({from:{email:'toby@plans.triadhomesliving.com',name:'Toby Russell, REALTOR®'},to:payload.to,replyTo:OWNER,subject:payload.subject,text:payload.text});
     if(!sent.messageId)throw new Error('Email provider did not confirm a message ID.');
@@ -161,6 +167,7 @@ async function adminAPI(request,env,ctx,path){
     let parsed;
     try{parsed=new URL(value);}catch{throw new HttpError(400,'Use a valid HTTPS property site link.');}
     if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw new HttpError(400,'Use a valid HTTPS property site link.');
+    if(isListingPortal(parsed.href))throw new HttpError(400,'Use your own site. Listing portals are not shown to buyers.');
     data.move_plan_property_site=parsed.href;
    }else delete data.move_plan_property_site;
   }
@@ -179,7 +186,8 @@ async function adminAPI(request,env,ctx,path){
   const problems=approvalProblems(plan,buyer(JSON.parse(lead.data)));if(problems.length)throw new HttpError(400,problems.join(' '));
   const deliverAt=Math.max(now(),Number(body.deliverAt)||now());if(deliverAt>now()+7*86400000)throw new HttpError(400,'Choose a delivery within seven days.');
   const b=buyer(JSON.parse(lead.data));
-  const payload={revision:lead.revision,to:lead.email,subject:`${b.first}, your personalized Move Plan is ready`,text:`Hi ${b.first},\n\n${lead.note||'I’ve put together your Move Plan using the work trip, regular stops, and home priorities you shared. Take a look, and let me know which options you’d like to explore.'}\n\nYour private plan: ${ORIGIN}/move-plan/${lead.id}\n\nYou may be asked to confirm your email to open it. Reply here with any questions.\n\nToby Russell, REALTOR®\nTriad Homes & Living\n${GUIDE}`};
+  const who=displayName(b.first);
+  const payload={revision:lead.revision,to:lead.email,subject:`${who}, your personalized Move Plan is ready`,text:`Hi ${who},\n\n${lead.note||'I’ve put together your Move Plan using the work trip, regular stops, and home priorities you shared. Take a look, and let me know which options you’d like to explore.'}\n\nOpen your plan directly. This link works once, then this browser stays signed in:\n{{PLAN_LINK}}\n\nYour plan page for later visits: ${ORIGIN}/move-plan/${lead.id}\nIf that one-time link has expired or was already used, open the plan page and request a fresh email.\n\nToby Russell, REALTOR®\nTriad Homes & Living\n${GUIDE}`};
   const results=await env.DB.batch([
    env.DB.prepare("UPDATE leads SET status='APPROVED',updated_at=? WHERE id=? AND revision=? AND status='DRAFT'").bind(now(),lead.id,lead.revision),
    env.DB.prepare("INSERT OR IGNORE INTO outbox(id,type,lead_id,payload,available_at,updated_at) SELECT ?,'plan',?,?,?,? WHERE EXISTS(SELECT 1 FROM leads WHERE id=? AND revision=? AND status='APPROVED')").bind(`plan:${lead.id}:${lead.revision}`,lead.id,JSON.stringify(payload),deliverAt,now(),lead.id,lead.revision)

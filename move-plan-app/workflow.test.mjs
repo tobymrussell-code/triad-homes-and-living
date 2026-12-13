@@ -4,8 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{drain} from './worker.mjs';
 import {reviewSummary,planPage} from './views.mjs';
-import {generatePlan} from './engine.mjs';
-import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput} from './core.mjs';
+import {generatePlan,locate,localBounds,placeLookupKey,preferNearestPlace} from './engine.mjs';
+import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl} from './core.mjs';
 class D1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));}
  prepare(sql){const db=this.db;let args=[];return {bind(...values){args=values;return this;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){const x=db.prepare(sql).run(...args);return {meta:{changes:Number(x.changes)}};}};}
@@ -37,6 +37,20 @@ test('private access, approval and durable delivery through normal APIs',async()
   throw new Error('Unexpected outbound URL '+url);
  };
  try{
+  const anchor={lat:36.0998,lon:-80.2441},workplace={lat:36.1199,lon:-80.0737},routeFetch=globalThis.fetch;
+  globalThis.fetch=async url=>{
+   const endpoint=new URL(url);
+   assert.equal(endpoint.hostname,'nominatim.openstreetmap.org');
+   assert.equal(endpoint.searchParams.get('limit'),'10');
+   return Response.json([
+    {lat:'36.0687',lon:'-79.8204',display_name:'The Home Depot, 4425 West Wendover Avenue, Greensboro'},
+    {lat:'36.0984',lon:'-80.2422',display_name:'The Home Depot, Winston-Salem'}
+   ]);
+  };
+  const nearest=await locate(new D1(),'home depot',localBounds(anchor),[anchor,workplace]);
+  assert.match(nearest.label,/Winston-Salem/);
+  assert.ok(Math.abs(nearest.lat-36.0984)<0.001);
+  globalThis.fetch=routeFetch;
   for(const a of seed)await env.DB.prepare('INSERT INTO areas VALUES(?,?,?)').bind(a.id,JSON.stringify(a),Date.now()).run();
   const place={lat:35.824,lon:-80.253,label:'2 N Main St Lexington NC',input:sample.buyer_guide__work_address_or_city,approximate:false};
   await env.DB.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind('geo:'+sample.buyer_guide__work_address_or_city.toLowerCase()+':',JSON.stringify(place),Date.now()+100000).run();
@@ -44,16 +58,15 @@ test('private access, approval and durable delivery through normal APIs',async()
   const body={...sample,[PREAPPROVAL_FIELD]:PREAPPROVED,[LENDER_FIELD]:'Yes, please introduce me to a lender',[LEGACY_HOME_SEARCH]:'Yes, please set up my customized search',request_key:'request-key-valid-1234'};
   const bounds='-81.35,36.65,-79.25,35.38';
   const city={...place,lat:35.823,lon:-80.252,label:'Lexington, NC',approximate:true};
-  const box=`${city.lon-0.75},${city.lat+0.6},${city.lon+0.75},${city.lat-0.6}`;
-  async function cachedPlace(q,bounds,point){
-   await env.DB.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind('geo:'+q.toLowerCase()+':'+bounds,JSON.stringify({...point,input:q}),Date.now()+100000).run();
+  async function cachedPlace(q,bounds,point,anchors){
+   await env.DB.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind(placeLookupKey(q,bounds,anchors),JSON.stringify({...point,input:q}),Date.now()+100000).run();
   }
   await cachedPlace('Lexington, NC',bounds,city);
   await cachedPlace('Thomasville, NC',bounds,seed[2]);
   await cachedPlace('Winston Salem, NC',bounds,seed[3]);
-  await cachedPlace('High Point, NC',bounds,{lat:35.96,lon:-80.01});
-  await cachedPlace('Food Lion',box,{...place,lat:35.83,lon:-80.27});
-  await cachedPlace('Lexington NC',box,city);
+  const nearBox=localBounds(city);
+  await cachedPlace('Food Lion',nearBox,{...place,lat:35.83,lon:-80.27},[city,place]);
+  await cachedPlace('Lexington NC',nearBox,city,[city,place]);
   const bad=new Request(ORIGIN+'/api/intake',{method:'POST',headers:{Origin:'https://bad.example','Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.equal((await worker.fetch(bad,env,ctx)).status,403);
   for(const consent of [undefined,'no',true]){
@@ -88,13 +101,19 @@ test('private access, approval and durable delivery through normal APIs',async()
   assert.equal(draft.tripGuide.origin.label,place.label);
   assert.equal(draft.tripGuide.search.label,'Lexington, NC');
   assert.equal(draft.tripGuide.commute.miles,5.6);
-  assert.equal(draft.tripGuide.destinations.filter(p=>p.kind==='city').length,3);
+  assert.equal(draft.tripGuide.destinations.filter(p=>p.kind==='city').length,2);
+  assert.ok(draft.tripGuide.destinations.some(p=>p.kind==='city'&&/Thomasville/.test(p.name)));
+  assert.ok(!draft.tripGuide.destinations.some(p=>/High Point/.test(p.name||'')));
   assert.ok(draft.tripGuide.destinations.every(p=>Number.isFinite(p.miles)&&Number.isFinite(p.minutes)));
   assert.deepEqual(approvalProblems({...draft,areas:[]},buyer(JSON.parse(lead.data))),[]);
   const guideOnly=await planPage({...lead,plan:JSON.stringify({...draft,areas:[]})}).text();
   assert.match(guideOnly,/Driving distances from your workplace/);
   assert.match(guideOnly,/Drive to work/);
-  assert.match(guideOnly,/Thomasville/);
+  assert.match(guideOnly,/Food Lion/);
+  assert.match(guideOnly,/Best-fit areas/);
+  assert.match(guideOnly,/No reference home on file/);
+  assert.doesNotMatch(guideOnly,/Thomasville/);
+  assert.doesNotMatch(guideOnly,/High Point/);
   assert.doesNotMatch(guideOnly,/Locations worth a closer look/);
   const searchPoint={...city,label:'200 Main Street, Lexington, NC',approximate:false};
   const searchInput='200 Main Street, Lexington, NC';
@@ -117,10 +136,12 @@ test('private access, approval and durable delivery through normal APIs',async()
   assert.equal((await req('/api/admin/city',{id:'bad',name:'Bad',resources:[{title:'Bad',url:'javascript:alert(1)'}]},adminCookie)).status,400);
   const plan=JSON.parse(lead.plan);
   const draftSave={id:lead.id,revision:1,plan,note:'Looking forward to comparing these with you.'};
-  const home={address:'12 Test Street',price:285000,features:'3 bedrooms · 2 bathrooms',notes:'Compare the commute.',url:'https://example.com/12-test-street'};
+  const home={address:'12 Test Street',price:285000,features:'3 bedrooms · 2 bathrooms · 0.4 acre',notes:'Compare the commute.',url:'https://triadhomesandliving.com/homes/12-test-street',driveMinutes:18};
+  const portalHome={address:'99 Portal Street',price:290000,features:'3 bedrooms · 0.3 acre',notes:'',url:'https://www.zillow.com/homedetails/secret'};
   assert.equal((await req('/api/admin/save',{...draftSave,shortlist:[{...home,url:'javascript:alert(1)'}]},adminCookie)).status,400);
   assert.equal((await req('/api/admin/save',{...draftSave,shortlist:[home,home]},adminCookie)).status,400);
-  const save=await req('/api/admin/save',{...draftSave,shortlist:[home]},adminCookie);
+  assert.equal((await req('/api/admin/save',{...draftSave,propertySite:'https://www.zillow.com/homes/'},adminCookie)).status,400);
+  const save=await req('/api/admin/save',{...draftSave,shortlist:[home,portalHome]},adminCookie);
   assert.equal(save.status,200);
   assert.equal((await req('/api/admin/approve',{id:lead.id,revision:1},adminCookie)).status,409);
   const outcomes=await Promise.all([req('/api/admin/approve',{id:lead.id,revision:2,deliverAt:Date.now()+100000},adminCookie),req('/api/admin/approve',{id:lead.id,revision:2,deliverAt:Date.now()+100000},adminCookie)]);
@@ -129,7 +150,11 @@ test('private access, approval and durable delivery through normal APIs',async()
   const buyerPage=await req('/move-plan/'+lead.id,undefined,buyerCookie);
   assert.match(buyerPage.headers.get('Content-Security-Policy'),/img-src[^;]+tile\.openstreetmap\.org/);
   const buyerHTML=await buyerPage.text();
-  assert.match(buyerHTML,/Locations worth a closer look/);
+  assert.match(buyerHTML,/Best-fit areas/);
+  assert.match(buyerHTML,/Homes that match now/);
+  assert.match(buyerHTML,/Talk to Toby/);
+  assert.doesNotMatch(buyerHTML,/zillow/i);
+  assert.doesNotMatch(buyerHTML,/Choose the locations you’d like to explore/);
   assert.ok(buyerHTML.includes('href="/homes/'+lead.id+'">Open your property shortlist'));
   assert.match(buyerHTML,/data-map-focus="commute" aria-pressed="true"/);
   assert.match(buyerHTML,/data-map-focus="destination-0"/);
@@ -141,7 +166,10 @@ test('private access, approval and durable delivery through normal APIs',async()
   const homesHTML=await homePage.text();
   assert.match(homesHTML,/12 Test Street/);
   assert.match(homesHTML,/\$285,000/);
-  assert.match(homesHTML,/href="https:\/\/example\.com\/12-test-street"/);
+  assert.match(homesHTML,/About 18 min to work/);
+  assert.match(homesHTML,/href="https:\/\/triadhomesandliving.com\/homes\/12-test-street"/);
+  assert.match(homesHTML,/Ask Toby about this home/);
+  assert.doesNotMatch(homesHTML,/zillow/i);
   assert.ok(homesHTML.includes('href="/move-plan/'+lead.id+'">'));
   assert.doesNotMatch(await (await req('/homes/'+'e'.repeat(64),undefined,buyerCookie)).text(),/12 Test Street/);
   await req('/api/resend',{id:lead.id,email:sample.email,view:'homes'});
@@ -158,6 +186,14 @@ test('private access, approval and durable delivery through normal APIs',async()
   await req('/api/admin/retry-delivery',{id:job.id},adminCookie);await settle();
   assert.equal((await env.DB.prepare('SELECT status FROM leads').first()).status,'SENT');
   assert.ok(sent.at(-1).text.includes('Looking forward to comparing these with you.'));
+  const planOpen=sent.at(-1).text.match(/#token=([a-f0-9]{64})/);
+  assert.ok(planOpen,'plan email includes a one-time open link');
+  assert.doesNotMatch(sent.at(-1).text,/confirm your email to open it/i);
+  const opened=await req('/api/verify',{token:planOpen[1]});
+  assert.equal((await opened.json()).path,'/move-plan/'+lead.id);
+  const freshCookie=opened.headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await req('/move-plan/'+lead.id,undefined,freshCookie)).status,200);
+  assert.match(await (await req('/move-plan/'+'e'.repeat(64),undefined,freshCookie)).text(),/Open your private Move Plan/);
   const failed=await req('/api/intake',{...body,request_key:'failed-generation-1234',buyer_guide__work_address_or_city:'999 Unknown Avenue Lexington NC'});const failedId=(await failed.json()).id;await settle();const ft=sent.findLast(m=>m.subject==='Confirm your email for your Move Plan').text.match(/#token=([a-f0-9]+)/)[1];await req('/api/verify',{token:ft});await scheduled();
   const failedLead=await env.DB.prepare('SELECT status,error FROM leads WHERE id=?').bind(failedId).first();assert.equal(failedLead.status,'DRAFT');assert.ok(failedLead.error);assert.ok(sent.some(m=>m.subject==='Move Plan request needs attention'));
   const legacy=new Request(LEGACY_ORIGIN+'/api/intake',{method:'POST',headers:{Origin:LEGACY_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal((await worker.fetch(legacy,env,ctx)).status,200);
@@ -165,6 +201,40 @@ test('private access, approval and durable delivery through normal APIs',async()
  }finally{globalThis.fetch=originalFetch;}
 });
 
+test('buyer-facing names, portal links, and nearest place',async()=>{
+ assert.equal(displayName('jimmy'),'Jimmy');
+ assert.equal(displayPlace('winston salem'),'Winston-Salem');
+ assert.equal(displayPlace('winston salem, nc'),'Winston-Salem, NC');
+ assert.equal(openingLine('Hi jimmy, here’s a starting point for your move to winston salem.'),'Here’s a starting point for your move to Winston-Salem.');
+ assert.equal((openingLine('Hi Jimmy.').match(/Hi/g)||[]).length,0);
+ assert.equal(buyerFacingUrl('https://www.zillow.com/homedetails/1'),'');
+ assert.equal(buyerFacingUrl('https://triadhomesandliving.com/search/'),'https://triadhomesandliving.com/search/');
+ assert.equal(buyerFacingUrl('https://example.com/listing'),'');
+ const near=preferNearestPlace([
+  {lat:36.0687,lon:-79.8204,label:'The Home Depot, Greensboro'},
+  {lat:36.0984,lon:-80.2422,label:'The Home Depot, Winston-Salem'}
+ ],[{lat:36.0998,lon:-80.2441},{lat:36.1199,lon:-80.0737}]);
+ assert.equal(near.label,'The Home Depot, Winston-Salem');
+ const html=await planPage({id:'b'.repeat(64),status:'SENT',data:JSON.stringify({firstname:'jimmy',buyer_guide__area_of_interest:'winston salem',buyer_guide__work_address_or_city:'Kernersville, NC',buyer_guide__maximum_commute_minutes:'15',[BUDGET_FIELD]:'350000',[BEDROOM_FIELD]:'3',buyer_guide___everyday_places:'home depot',buyer_guide__home_type:'Existing single-family home',buyer_guide__yard_preference:'A good-sized yard',move_plan_shortlist:[{address:'1 Example St',price:300000,features:'3 bedrooms · 0.4 acre',url:'https://www.zillow.com/homedetails/secret',driveMinutes:16},{address:'2 Example St',price:320000,features:'3 bedrooms · 0.5 acre',url:'https://triadhomesandliving.com/search/'}]}),plan:JSON.stringify({welcome:'Hi jimmy, here’s a starting point for your move to winston salem.',areas:[{id:'west',label:'A',group:'Your preferred city',title:'West side',city:'Winston-Salem',note:'Fits the yard and the work drive.',price:280000,beds:3,sqft:1500,acres:0.4,address:'1 Ref Rd',lat:36.1,lon:-80.3,source:'https://www.zillow.com/homedetails/ref',workRoute:{minutes:16,miles:10.7},stops:[{label:'home depot',minutes:12}]}],work:{lat:36.12,lon:-80.07,label:'Kernersville, NC'},tripGuide:{originKind:'work',origin:{label:'Kernersville, NC',lat:36.12,lon:-80.07},search:{label:'winston salem',lat:36.1,lon:-80.24},commute:{miles:10.7,minutes:16},destinations:[{kind:'place',name:'home depot',label:'The Home Depot, Winston-Salem',miles:8,minutes:14},{kind:'city',name:'Lexington',label:'Lexington, NC',miles:29,minutes:41},{kind:'city',name:'Thomasville',label:'Thomasville, NC',miles:19,minutes:33},{kind:'city',name:'High Point',label:'High Point, NC',miles:16,minutes:25}]}})}).text();
+ assert.match(html,/Hi Jimmy\./);
+ assert.equal((html.match(/Hi Jimmy/g)||[]).length,1);
+ assert.match(html,/Winston-Salem/);
+ assert.doesNotMatch(html,/>winston salem</);
+ assert.match(html,/About 1 minute past the 15-minute drive/);
+ assert.doesNotMatch(html,/min over your/);
+ assert.doesNotMatch(html,/zillow/i);
+ assert.match(html,/Ask Toby about this home/);
+ assert.match(html,/https:\/\/triadhomesandliving.com\/search\//);
+ assert.doesNotMatch(html,/Lexington/);
+ assert.doesNotMatch(html,/Thomasville/);
+ assert.doesNotMatch(html,/High Point/);
+ assert.match(html,/Best-fit areas/);
+ assert.match(html,/Homes that match now/);
+ assert.match(html,/Talk to Toby/);
+ assert.doesNotMatch(html,/Choose the locations you’d like to explore/);
+ assert.doesNotMatch(html,/OpenStreetMap road data/);
+ assert.equal((html.match(/buyer guide/gi)||[]).length,0);
+});
 test('optional answers, budget choices and historical data work with plan matching',()=>{
  const optional=['buyer_guide__moving_from','buyer_guide__home_type','buyer_guide__yard_preference','buyer_guide__main_priority','buyer_guide__moving_timeline',PREAPPROVAL_FIELD,LENDER_FIELD];
  const body={...sample};

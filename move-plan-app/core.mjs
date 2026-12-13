@@ -27,7 +27,12 @@ export function cleanShortlist(items){
     (price!==null&&(!Number.isInteger(price)||price<1||price>50000000)))throw new Error('Check the property address, price and notes.');
   if(sources.has(source.origin+source.pathname))throw new Error('Each listing can be added once.');
   sources.add(source.origin+source.pathname);
-  return {address,price,features,notes,url:source.href};
+  let driveMinutes=null;
+  if(item.driveMinutes!==undefined&&item.driveMinutes!==null&&String(item.driveMinutes).trim()!==''){
+   driveMinutes=Number(item.driveMinutes);
+   if(!Number.isInteger(driveMinutes)||driveMinutes<1||driveMinutes>240)throw new Error('Check the drive time to work.');
+  }
+  return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{})};
  });
 }
 export const BUDGET_MIN = 125000;
@@ -100,6 +105,69 @@ export function distance(a,b) {
  return 3958.8*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));
 }
 export const cityKey = text => text.toLowerCase().replace(/[^a-z]/g,'').replace(/northcarolina$|nc$/,'').replace('winstonsalem','winston');
+const PLACE_LABELS = [
+ ['winston salem','Winston-Salem'],['high point','High Point'],['rural hall','Rural Hall'],['oak ridge','Oak Ridge'],['bermuda run','Bermuda Run'],
+ ['kernersville','Kernersville'],['thomasville','Thomasville'],['lexington','Lexington'],['greensboro','Greensboro'],['archdale','Archdale'],
+ ['trinity','Trinity'],['wallburg','Wallburg'],['welcome','Welcome'],['midway','Midway'],['denton','Denton'],['asheboro','Asheboro'],
+ ['summerfield','Summerfield'],['clemmons','Clemmons'],['lewisville','Lewisville'],['walkertown','Walkertown'],['jamestown','Jamestown'],['mocksville','Mocksville']
+];
+export function polishProse(text){
+ let out=String(text??'');
+ for(const [key,label] of PLACE_LABELS){
+  const pattern=key.split(' ').join('[\\s-]+');
+  out=out.replace(new RegExp(`\\b${pattern}\\b`,'gi'),label);
+ }
+ return out;
+}
+export function displayName(value){
+ return String(value??'').trim().replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g,word=>word.charAt(0).toUpperCase()+word.slice(1).toLowerCase());
+}
+export function displayPlace(value){
+ const text=String(value??'').replace(/\s+/g,' ').trim();
+ if(!text)return '';
+ const known=polishProse(text);
+ if(/[A-Z]/.test(text))return known;
+ return known.replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g,word=>{
+  if(word.toLowerCase()==='nc')return 'NC';
+  if(word!==word.toLowerCase())return word;
+  return word.charAt(0).toUpperCase()+word.slice(1).toLowerCase();
+ });
+}
+export function openingLine(welcome){
+ let text=String(welcome??'').trim().replace(/^(?:hi|hello|hey)\b[^,.\n]*[,.]?\s*/i,'').trim();
+ text=polishProse(text).trim();
+ if(!text)return '';
+ return text.charAt(0).toUpperCase()+text.slice(1);
+}
+const LISTING_PORTAL=/(^|\.)(zillow|trulia|redfin|realtor|homes)\.com$/i;
+const OWN_LISTING_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com']);
+function httpsUrl(url){
+ try{
+  const parsed=new URL(String(url??'').trim());
+  if(parsed.protocol!=='https:'||parsed.username||parsed.password)return null;
+  return parsed;
+ }catch{return null;}
+}
+export function isListingPortal(url){
+ const parsed=httpsUrl(url);
+ return LISTING_PORTAL.test(parsed?parsed.hostname:String(url??''));
+}
+// Buyer-facing listing links stay on Toby's site, or on a host he configures per plan.
+// Portal URLs are kept in the database for his review and are never written into the buyer page.
+export function buyerFacingUrl(url,propertySite=''){
+ const listing=httpsUrl(url);
+ if(!listing||isListingPortal(listing.href))return '';
+ const host=listing.hostname.toLowerCase();
+ if(OWN_LISTING_HOSTS.has(host))return listing.href;
+ const site=httpsUrl(propertySite);
+ if(site&&!isListingPortal(site.href)&&host===site.hostname.toLowerCase())return listing.href;
+ return '';
+}
+export function buyerSearchUrl(propertySite=''){
+ const site=httpsUrl(propertySite);
+ if(site&&!isListingPortal(site.href))return site.href;
+ return 'https://triadhomesandliving.com/search/';
+}
 export function eligible(area,b,now=Date.now()) {
  if (!area.active || !area.source || !Number.isFinite(Date.parse(area.checkedAt)) || Date.parse(area.checkedAt)>now+86400000 || now - Date.parse(area.checkedAt)>30*86400000 || !Number.isFinite(area.lat) || !Number.isFinite(area.lon)) return false;
  if (!(area.price>0) || (b.budget!==null && area.price>b.budget) || area.beds<b.beds) return false;
@@ -148,7 +216,7 @@ export function approvalProblems(plan,b) {
   if(!origin||!plan.work)problems.push('Confirm the workplace and distance starting point.');
   if(!search)problems.push('Confirm the buyer’s search area.');
   if(!commute?.path?.coordinates?.length||!Number.isFinite(commute?.miles)||!Number.isFinite(commute?.minutes))problems.push('Calculate the road route from the search area to work.');
-  if(!destinations?.some(d=>d.kind==='city'&&Number.isFinite(d.miles)))problems.push('Calculate a comparison drive to a nearby city.');
+  if(!destinations?.some(d=>Number.isFinite(d.miles)))problems.push('Calculate a drive to a regular stop or a recommended area.');
  }else{
   if ((plan?.areas?.length||0)<4) problems.push('Choose at least four supported sample locations.');
   if (!plan?.areas?.some(a=>a.group==='Nearby option')) problems.push('Include a nearby-city option.');
