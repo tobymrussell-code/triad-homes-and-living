@@ -1,6 +1,6 @@
-import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey} from './core.mjs';
+import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist} from './core.mjs';
 import {generatePlan} from './engine.mjs';
-import {page,formPage,thanksPage,authPage,planPage,adminPage,reviewSummary,clientScript,mapScript} from './views.mjs';
+import {page,formPage,thanksPage,authPage,planPage,adminPage,reviewSummary,clientScript,mapScript,shortlistPage} from './views.mjs';
 const now=()=>Date.now();
 export const token=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join('');
 export async function hash(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(n=>n.toString(16).padStart(2,'0')).join('');}
@@ -13,12 +13,12 @@ async function input(request){const length=Number(request.headers.get('Content-L
 async function rate(env,key,limit,seconds){const start=Math.floor(now()/(seconds*1000));const k=key+':'+start;const row=await env.DB.prepare('INSERT INTO rate_limits(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(k,now()+seconds*2000).first();if(row.count>limit)throw new HttpError(429,'Please wait a few minutes before trying again.');}
 async function audit(env,id,action){await env.DB.prepare('INSERT INTO audit(lead_id,action,created_at) VALUES(?,?,?)').bind(id,action,now()).run();}
 async function enqueue(env,id,type,lead,payload,available=now()){await env.DB.prepare('INSERT OR IGNORE INTO outbox(id,type,lead_id,payload,available_at,updated_at) VALUES(?,?,?,?,?,?)').bind(id,type,lead,JSON.stringify(payload),available,now()).run();}
-async function sendToken(env,purpose,subject,leadId=null){
+async function sendToken(env,purpose,subject,leadId=null,view=''){
  const raw=token(),digest=await hash(raw),expiry=now()+30*60000;
  const to=purpose==='admin'?OWNER:subject;
  await env.DB.prepare('INSERT INTO auth_tokens(hash,purpose,subject,expires_at) VALUES(?,?,?,?)').bind(digest,purpose,leadId||subject,expiry).run();
- const link=`${ORIGIN}/verify#token=${raw}`;
- const text=purpose==='admin'?`Use this link to sign in to your Move Plan review dashboard. It expires in 30 minutes.\n\n${link}`:`Confirm your email so I can prepare and share your personalized Move Plan. This link expires in 30 minutes.\n\n${link}\n\nYou can read the Lexington local guide now: ${GUIDE}\n\nToby Russell, REALTOR®`;
+ const link=`${ORIGIN}/verify#token=${raw}${purpose==='verify'&&view==='homes'?'&view=homes':''}`;
+ const text=purpose==='admin'?`Use this link to sign in to your Move Plan review dashboard. It expires in 30 minutes.\n\n${link}`:`Confirm your email so I can prepare and share your personalized Move Plan. This link expires in 30 minutes.\n\n${link}\n\nYou can read the Triad moving checklist now: ${GUIDE}\n\nToby Russell, REALTOR®`;
  await enqueue(env,'verify:'+digest,'email',leadId,{to,subject:purpose==='admin'?'Your Move Plan dashboard sign-in':'Confirm your email for your Move Plan',text});
 }
 async function submit(request,env,ctx){
@@ -28,8 +28,9 @@ async function submit(request,env,ctx){
  if(!/^[\w-]{16,100}$/.test(key))throw new HttpError(400,'Reload the form and try again.');
  const existing=await env.DB.prepare('SELECT id,edit_hash FROM leads WHERE request_key=?').bind(key).first();
  if(existing)return json({ok:true,id:existing.id,duplicate:true});
- const edit=token(),id=token();
- const inserted=await env.DB.prepare('INSERT OR IGNORE INTO leads(id,request_key,email,data,edit_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(id,key,data.email,JSON.stringify(data),await hash(edit),now(),now()).run();
+ const edit=token(),id=token(),submittedAt=now();
+ data[CONTACT_CONSENT]={text:CONTACT_CONSENT_TEXT,acceptedAt:new Date(submittedAt).toISOString()};
+ const inserted=await env.DB.prepare('INSERT OR IGNORE INTO leads(id,request_key,email,data,edit_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(id,key,data.email,JSON.stringify(data),await hash(edit),submittedAt,submittedAt).run();
  if(!inserted.meta.changes){const previous=await env.DB.prepare('SELECT id FROM leads WHERE request_key=?').bind(key).first();return json({ok:true,id:previous.id,duplicate:true});}
  await enqueue(env,'hubspot:'+id,'hubspot',id,{data});
  await sendToken(env,'verify',data.email,id);
@@ -37,7 +38,7 @@ async function submit(request,env,ctx){
  ctx.waitUntil(drain(env));
  return json({ok:true,id,edit},201);
 }
-async function verify(request,env,ctx){
+async function verify(request,env){
  const b=await input(request);if(!/^[a-f0-9]{64}$/.test(b.token||''))throw new HttpError(400,'This link is invalid.');
  const t=await env.DB.prepare('UPDATE auth_tokens SET used=1 WHERE hash=? AND used=0 AND expires_at>? RETURNING purpose,subject').bind(await hash(b.token),now()).first();
  if(!t)throw new HttpError(400,'This link expired or was already used. Request a fresh link.');
@@ -46,15 +47,19 @@ async function verify(request,env,ctx){
  else {
   const lead=await env.DB.prepare('UPDATE leads SET verified=1,updated_at=? WHERE id=? RETURNING id,status').bind(now(),subject).first();
   if(!lead)throw new HttpError(400,'The request was not found.');
-  path=['APPROVED','SENT'].includes(lead.status)?'/move-plan/'+lead.id:'/thanks/'+lead.id;
-  ctx.waitUntil(processQueue(env));
+  path=['APPROVED','SENT'].includes(lead.status)?(b.view==='homes'?'/homes/':'/move-plan/')+lead.id:'/thanks/'+lead.id;
  }
  const raw=token();await env.DB.prepare('INSERT INTO sessions(hash,role,subject,expires_at) VALUES(?,?,?,?)').bind(await hash(raw),role,subject,now()+7*86400000).run();
  return json({ok:true,path},200,{'Set-Cookie':`move_session=${raw}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800`});
 }
 async function hubspot(data){
+ const values={...data};
+ // HubSpot's existing budget property takes a number. Keep open-ended choices in D1.
+ const {budget,budgetChoice}=buyer(data);
+ values[BUDGET_FIELD]=budgetChoice===BUDGET_UNDER?String(budget):budget===null?'':data[BUDGET_FIELD];
+ const formFields=[...fields.map(([name])=>name),LEGACY_HOME_SEARCH];
  const r=await fetch('https://api.hsforms.com/submissions/v3/integration/submit/44205664/22f95740-eb32-4ff2-b843-a9c3e2f1192c',{
-  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:fields.filter(([name])=>data[name]).map(([name])=>({objectTypeId:'0-1',name,value:data[name]})),context:{pageUri:ORIGIN+'/',pageName:'Personalized Move Plan questionnaire'}}),signal:AbortSignal.timeout(12000)});
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:formFields.filter(name=>values[name]).map(name=>({objectTypeId:'0-1',name,value:values[name]})),context:{pageUri:ORIGIN+'/',pageName:'Personalized Move Plan questionnaire'}}),signal:AbortSignal.timeout(12000)});
  if(!r.ok){const text=await r.text();throw new Error('HubSpot '+r.status+': '+text.slice(0,300));}
  return 'confirmed';
 }
@@ -98,7 +103,7 @@ export async function processQueue(env){
    try{
     const plan=await generatePlan(env,lead);
     await env.DB.prepare("UPDATE leads SET plan=?,status='DRAFT',error=NULL,lease_until=0,updated_at=? WHERE id=? AND revision=? AND status='GENERATING'").bind(JSON.stringify(plan),now(),lead.id,lead.revision).run();
-    await enqueue(env,`draft:${lead.id}:${lead.revision}`,'email',lead.id,{to:OWNER,subject:`Move Plan draft ready · ${JSON.parse(lead.data).firstname}`,text:`A new Move Plan draft is ready for your review.\n\nOpen your dashboard: ${ORIGIN}/admin\n\n${plan.areas.length} supported locations. ${plan.warnings.length} review items.\n\nApprove the plan only after checking the sources, matched workplace and stops, and route estimates. The buyer has not been sent their plan.`});
+    await enqueue(env,`draft:${lead.id}:${lead.revision}`,'email',lead.id,{to:OWNER,subject:`Move Plan draft ready · ${JSON.parse(lead.data).firstname}`,text:`A new Move Plan draft is ready for your review.\n\nOpen your dashboard: ${ORIGIN}/admin\n\n${plan.areas.length} reference homes. ${plan.warnings.length} review items.\n\nCheck the matched search area, workplace, stops, and driving estimates before approving. The buyer has not been sent their plan.`});
     await audit(env,lead.id,'draft_generated');
    }catch(error){await env.DB.prepare("UPDATE leads SET status='DRAFT',error=?,lease_until=0,updated_at=? WHERE id=? AND revision=?").bind('Generation failed. Update the answers or area data and retry.',now(),lead.id,lead.revision).run();await enqueue(env,`draft-error:${lead.id}:${lead.revision}`,'email',lead.id,{to:OWNER,subject:'Move Plan request needs attention',text:`A verified buyer request could not finish generating. It is saved as a draft for your review. No plan was sent to the buyer. Open your dashboard to check the answers, area data, and location services, then retry: ${ORIGIN}/admin`});}
   }
@@ -144,12 +149,29 @@ async function adminAPI(request,env,ctx,path){
  if(body.revision!==lead.revision)throw new HttpError(409,'This draft changed. Reload it before saving.');
  if(path==='/api/admin/save'){
   if(!body.plan||JSON.stringify(body.plan).length>60000||typeof body.note!=='string'||body.note.length>3000)throw new HttpError(400,'Check the plan and personal note.');
-  const row=await env.DB.prepare("UPDATE leads SET plan=?,note=?,status='DRAFT',revision=revision+1,updated_at=? WHERE id=? AND revision=? RETURNING revision").bind(JSON.stringify(body.plan),body.note,now(),lead.id,lead.revision).first();
+  const data=JSON.parse(lead.data);
+  if(Object.hasOwn(body,'shortlist')){
+   try{data.move_plan_shortlist=cleanShortlist(body.shortlist);}
+   catch(error){throw new HttpError(400,error.message);}
+  }
+  if(Object.hasOwn(body,'propertySite')){
+   if(typeof body.propertySite!=='string'||body.propertySite.length>2048)throw new HttpError(400,'Use a valid HTTPS property site link.');
+   const value=body.propertySite.trim();
+   if(value){
+    let parsed;
+    try{parsed=new URL(value);}catch{throw new HttpError(400,'Use a valid HTTPS property site link.');}
+    if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw new HttpError(400,'Use a valid HTTPS property site link.');
+    data.move_plan_property_site=parsed.href;
+   }else delete data.move_plan_property_site;
+  }
+  const row=await env.DB.prepare("UPDATE leads SET plan=?,note=?,data=?,status='DRAFT',revision=revision+1,updated_at=? WHERE id=? AND revision=? RETURNING revision").bind(JSON.stringify(body.plan),body.note,JSON.stringify(data),now(),lead.id,lead.revision).first();
   if(!row)throw new HttpError(409,'This draft changed. Reload it.');await audit(env,lead.id,'draft_edited');return json({ok:true,revision:row.revision});
  }
  if(path==='/api/admin/regenerate'){
   if(!lead.verified)throw new HttpError(409,'The buyer needs to verify their email first.');
-  await env.DB.prepare("UPDATE leads SET status='NEW',plan=NULL,error=NULL,revision=revision+1,lease_until=0,updated_at=? WHERE id=? AND revision=?").bind(now(),lead.id,lead.revision).run();ctx.waitUntil(processQueue(env));return json({ok:true});
+  const queued=await env.DB.prepare("UPDATE leads SET status='NEW',plan=NULL,error=NULL,revision=revision+1,lease_until=0,updated_at=? WHERE id=? AND revision=? RETURNING id").bind(now(),lead.id,lead.revision).first();
+  if(!queued)throw new HttpError(409,'This draft changed. Reload it before regenerating.');
+  return json({ok:true});
  }
  if(path==='/api/admin/approve'){
   if(lead.status!=='DRAFT'||!lead.verified)throw new HttpError(409,'Only a verified buyer’s draft can be approved.');
@@ -177,14 +199,14 @@ async function handle(request,env,ctx){
  if(path==='/app.js')return new Response(clientScript,{headers:{'Content-Type':'application/javascript','Cache-Control':'public,max-age=60'}});
  if(path==='/map.js')return new Response(mapScript,{headers:{'Content-Type':'application/javascript','Cache-Control':'public,max-age=60'}});
  if(path==='/api/intake'&&request.method==='POST')return submit(request,env,ctx);
- if(path==='/api/verify'&&request.method==='POST')return verify(request,env,ctx);
+ if(path==='/api/verify'&&request.method==='POST')return verify(request,env);
  if(path==='/api/admin-login'&&request.method==='POST'){
   await rate(env,'admin-mail',3,900);await sendToken(env,'admin',OWNER);ctx.waitUntil(drain(env));return json({ok:true});
  }
  if(path==='/api/resend'&&request.method==='POST'){
   const body=await input(request);await rate(env,'resend:'+String(body.id),3,1800);
   const lead=await env.DB.prepare('SELECT id,email FROM leads WHERE id=?').bind(String(body.id||'')).first();
-  if(lead&&lead.email===String(body.email||'').toLowerCase().trim())await sendToken(env,'verify',lead.email,lead.id);
+  if(lead&&lead.email===String(body.email||'').toLowerCase().trim())await sendToken(env,'verify',lead.email,lead.id,body.view);
   ctx.waitUntil(drain(env));return json({ok:true});
  }
  if(path.startsWith('/api/admin/'))return adminAPI(request,env,ctx,path);
@@ -197,16 +219,21 @@ async function handle(request,env,ctx){
   const id=path.split('/')[2];const s=await getSession(request,env);
   const verified=s?.subject===id&&s.role==='buyer';return thanksPage(id,verified);
  }
- if(path.startsWith('/move-plan/')){
+ if(path.startsWith('/move-plan/')||path.startsWith('/homes/')){
+  const homes=path.startsWith('/homes/');
   const id=path.split('/')[2];const s=await getSession(request,env);
-  if(s?.role!=='admin'&&!(s?.role==='buyer'&&s.subject===id))return page('Open your private Move Plan',`<section class="panel narrow"><h1>Open your private Move Plan</h1><p>Enter the email you used for your questionnaire. I’ll send a button to confirm it’s you.</p><form data-resend><input type="hidden" name="id" value="${/^[a-f0-9]{64}$/.test(id)?id:''}"><label>Email<input name="email" type="email" required></label><button>Email my access link</button></form><p id="message" role="status"></p></section>`);
+  if(s?.role!=='admin'&&!(s?.role==='buyer'&&s.subject===id)){
+   const title=homes?'Open your private property shortlist':'Open your private Move Plan';
+   return page(title,`<section class="panel narrow"><h1>${title}</h1><p>Enter the email you used for your questionnaire. I’ll send a link to confirm it’s you.</p><form data-resend><input type="hidden" name="id" value="${/^[a-f0-9]{64}$/.test(id)?id:''}">${homes?'<input type="hidden" name="view" value="homes">':''}<label>Email<input name="email" type="email" required></label><button>Email my access link</button></form><p id="message" role="status"></p></section>`);
+  }
   const lead=await env.DB.prepare('SELECT * FROM leads WHERE id=?').bind(id).first();
   if(!lead||(!['APPROVED','SENT'].includes(lead.status)&&s.role!=='admin'))throw new HttpError(404,'Your plan is still being prepared. Check your email after Toby reviews it.');
+  if(homes)return shortlistPage(lead);
   const {results}=await env.DB.prepare('SELECT data FROM cities').all();
   const cities=results.map(r=>JSON.parse(r.data));const city=cities.find(c=>cityKey(c.name)===cityKey(buyer(JSON.parse(lead.data)).city));
   return planPage(lead,city);
  }
- if(path==='/')return formPage(url.searchParams.get('city')||'Lexington, NC');
+ if(path==='/')return formPage(url.searchParams.get('city')?.trim()||'');
  if(path==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n');
  throw new HttpError(404,'Page not found.');
 }
@@ -216,8 +243,9 @@ export default {
   try{response=await handle(request,env,ctx);}catch(error){const status=error.status||500;const message=error.status?error.message:'Something went wrong. Please try again, or contact Toby if this continues.';response=request.url.includes('/api/')?json({ok:false,error:message},status):page('Please try again',`<section class="panel narrow"><h1>Please try again</h1><p>${String(message).replace(/[<>&]/g,'')}</p><a class="button" href="/">Return to your questionnaire</a></section>`,status);}
   const headers=new Headers(response.headers);
   headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');headers.set('X-Frame-Options','DENY');headers.set('X-Robots-Tag','noindex, nofollow');
-  headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://triadhomesandliving.com https://triadhomesliving.com https://tiles.openfreemap.org https://*.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; frame-src https://www.youtube-nocookie.com; worker-src blob:; font-src 'self' https://tiles.openfreemap.org; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://triadhomesandliving.com https://triadhomesliving.com https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; frame-src https://www.youtube-nocookie.com; worker-src blob:; font-src 'self' https://tiles.openfreemap.org; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   return new Response(response.body,{status:response.status,headers});
  },
+ // Route and place lookups can outlive the post-response lifetime of a web request.
  async scheduled(event,env,ctx){ctx.waitUntil(processQueue(env));}
 };

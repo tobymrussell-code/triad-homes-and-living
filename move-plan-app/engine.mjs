@@ -1,5 +1,13 @@
-import {buyer,eligible,rankAndChoose,distance,cityKey} from './core.mjs';
+import {buyer,eligible,rankAndChoose,distance,cityKey,SEARCH_START} from './core.mjs';
 const HEADERS={'User-Agent':'TobyRussellMovePlans/1.0 (tobymrussell@gmail.com)','Accept':'application/json'};
+const TRIAD_BOUNDS='-81.35,36.65,-79.25,35.38';
+const COMPARISON_CITIES=['Lexington','Thomasville','High Point','Winston-Salem','Greensboro','Kernersville','Archdale'];
+const routeMetrics=(seconds,meters)=>({
+ minutes:Number.isFinite(seconds)&&seconds>=0?Math.ceil(seconds/60):null,
+ miles:Number.isFinite(meters)&&meters>=0?Math.round(meters/160.9344)/10:null
+});
+const localBounds=p=>p?`${p.lon-0.75},${p.lat+0.6},${p.lon+0.75},${p.lat-0.6}`:TRIAD_BOUNDS;
+const ncQuery=name=>/\b(?:NC|North Carolina)\b/i.test(name)?name:name+', NC';
 async function fetchJSON(url) {
  const r=await fetch(url,{headers:HEADERS,signal:AbortSignal.timeout(12000)});
  if(!r.ok) throw new Error('Location or road-routing service is temporarily unavailable.');
@@ -45,32 +53,77 @@ async function workPath(db,area,work) {
   return data.routes[0].geometry;
  });
 }
+async function buildTripGuide(db,{city,searchStart,work,search,places,areaRecords,warnings}){
+ const origin=searchStart?search:work;
+ const originKind=searchStart?'search':'work';
+ if(!search)warnings.push(searchStart?'Confirm the specific search starting point.':'Confirm the location of the preferred city or area.');
+ if(searchStart&&search?.approximate)warnings.push('Confirm the matched search starting point. A street address gives a more precise route.');
+ let commute=null;
+ if(search&&work){
+  try{
+   commute=await cached(db,`guide-route:${search.lon},${search.lat};${work.lon},${work.lat}`,async()=>{
+    const data=await fetchJSON(`https://router.project-osrm.org/route/v1/driving/${search.lon},${search.lat};${work.lon},${work.lat}?overview=simplified&geometries=geojson`);
+    const route=data.routes?.[0];
+    if(data.code!=='Ok'||!route?.geometry?.coordinates?.length)throw new Error('Route geometry unavailable.');
+    const metrics=routeMetrics(route.duration,route.distance);
+    if(metrics.miles===null||metrics.minutes===null)throw new Error('Route estimates unavailable.');
+    return {...metrics,path:route.geometry,checkedAt:new Date().toISOString()};
+   });
+  }catch{warnings.push('The driving route from the search area to work could not be calculated.');}
+ }
+ const anchor=search||work;
+ const nearby=[...new Set(areaRecords.filter(a=>Number.isFinite(a.lat)&&Number.isFinite(a.lon))
+  .sort((a,b)=>anchor?distance(a,anchor)-distance(b,anchor):0).map(a=>a.city).filter(Boolean))];
+ const seen=new Set([cityKey(city)]);
+ const cityNames=[...nearby,...COMPARISON_CITIES].filter(name=>{
+  const key=cityKey(name);
+  if(!key||seen.has(key))return false;
+  seen.add(key);
+  return true;
+ }).slice(0,3);
+ const destinations=places.map(p=>({...p,kind:'place',name:p.input}));
+ for(const name of cityNames){
+  try{
+   const match=await locate(db,ncQuery(name),TRIAD_BOUNDS);
+   if(match)destinations.push({...match,kind:'city',name,approximate:true});
+  }catch{/* Include only matched city locations. */}
+ }
+ if(origin&&destinations.length){
+  try{
+   const matrix=await routeTable(db,[origin],destinations);
+   destinations.forEach((p,i)=>Object.assign(p,routeMetrics(matrix.durations[0][i],matrix.distances[0][i])));
+  }catch{warnings.push('Distances from the starting point could not be calculated.');}
+ }
+ return {origin,originKind,search,searchKind:searchStart?'address':'city',commute,destinations};
+}
 export async function generatePlan(env,lead) {
  const data=JSON.parse(lead.data),b=buyer(data),warnings=[];
  const {results:rows}=await env.DB.prepare('SELECT data FROM areas').all();
- const eligibleAreas=rows.map(r=>JSON.parse(r.data)).filter(a=>eligible(a,b));
+ const areaRecords=rows.map(r=>JSON.parse(r.data));
+ const eligibleAreas=areaRecords.filter(a=>eligible(a,b));
  const work=await locate(env.DB,b.work);
  if(!work) warnings.push('The work location could not be matched. Confirm the full address and regenerate.');
  else if(work.approximate) warnings.push('The work location may be a city or broad place. Confirm the exact matched workplace and route endpoint.');
+ const searchStart=data[SEARCH_START];
+ const search=await locate(env.DB,ncQuery(searchStart||b.city),TRIAD_BOUNDS).catch(()=>null);
  const places=[];
  for(const place of b.places) {
-  const geo=await locate(env.DB,place,work?`${work.lon-0.6},${work.lat+0.5},${work.lon+0.6},${work.lat-0.5}`:'-80.9,36.4,-79.4,35.3');
+  const geo=await locate(env.DB,place,localBounds(search||work)).catch(()=>null);
   if(geo) places.push(geo); else warnings.push(`Confirm the location for “${place}”.`);
  }
+ const tripGuide=await buildTripGuide(env.DB,{city:b.city,searchStart,work,search,places,areaRecords,warnings});
  let candidates=[];
  if(work&&eligibleAreas.length) {
   try {
    const matrix=await routeTable(env.DB,eligibleAreas,[work,...places]);
-   candidates=eligibleAreas.map((a,i)=>({...a,workRoute:{minutes:Math.ceil(matrix.durations[i][0]/60),miles:Math.round(matrix.distances[i][0]/160.934)/10,checkedAt:matrix.checkedAt,source:'OSRM road routing · OpenStreetMap',approximate:work.approximate},stopMinutes:matrix.durations[i].slice(1).reduce((sum,n)=>sum+(n||0)/60,0),stops:places.map((p,j)=>({label:p.input,minutes:matrix.durations[i][j+1]===null?null:Math.ceil(matrix.durations[i][j+1]/60)}))})).filter((a,i)=>matrix.durations[i][0]!==null&&a.workRoute.minutes>0&&a.workRoute.minutes<=b.commute);
+   candidates=eligibleAreas.map((a,i)=>({...a,workRoute:{...routeMetrics(matrix.durations[i][0],matrix.distances[i][0]),checkedAt:matrix.checkedAt,source:'OSRM road routing · OpenStreetMap',approximate:work.approximate},stopMinutes:matrix.durations[i].slice(1).reduce((sum,n)=>sum+(n||0)/60,0),stops:places.map((p,j)=>({label:p.input,...routeMetrics(matrix.durations[i][j+1],matrix.distances[i][j+1])}))})).filter(a=>a.workRoute.miles!==null&&a.workRoute.minutes>0&&a.workRoute.minutes<=b.commute);
   } catch {warnings.push('Road routing is unavailable. Retry generation before approval.');}
  }
  const areas=rankAndChoose(candidates,b);
- if(areas.length<4) warnings.push(`Only ${areas.length} supported, separated locations fit the criteria. Add or refresh Areas records, or review the buyer’s criteria with them. Four are required before sending.`);
- if(!areas.some(a=>a.group==='Nearby option')) warnings.push('Add a suitable location in a nearby city before sending.');
  for(const a of areas) {
   if(a.stops.some(s=>s.minutes===null))warnings.push(`A regular-stop route for ${a.title} could not be calculated.`);
   if(a.homeType==='Single-family home'&&(!b.home.startsWith('Open')||b.priority==='New construction')) warnings.push(`Confirm new versus existing construction for ${a.title} against this buyer’s home preference.`);
-  a.note=`This reference home fits your stated budget, bedroom minimum, and home and yard preferences. Compare the work route and regular stops shown here.`;
+  a.note=`Compare this reference home with the home preferences, work route and regular stops in your plan.`;
   try {a.path=await workPath(env.DB,a,work);} catch {warnings.push(`The route line for ${a.title} needs a retry.`);}
  }
  const alternatives=[];
@@ -83,7 +136,7 @@ export async function generatePlan(env,lead) {
    }catch{/* Similar stops are optional; never substitute an invented branch. */}
   }
  }
- const plan={alternatives,welcome:`Hi ${b.first}, here’s a starting point for your move to ${b.city}. I’ve compared your home priorities with the work trip and regular stops you shared.`,areas,work,places,warnings,generatedAt:new Date().toISOString(),routingNote:'Road-based planning estimates, without live traffic. Check the exact work entrance and the trip at your normal travel time.',aiStatus:'pending'};
+ const plan={alternatives,welcome:`Hi ${b.first}, here’s a starting point for your move to ${b.city}. I’ve compared your home priorities with the work trip and regular stops you shared.`,areas,work,places,tripGuide,warnings,generatedAt:new Date().toISOString(),routingNote:'Driving estimates use OpenStreetMap road data and exclude live traffic. City comparisons use approximate city centers. Check the route at your normal travel time.',aiStatus:'pending'};
  // The model writes short explanations only. Matching, prices, routes, and coordinates stay deterministic.
  try {
   const output=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{
