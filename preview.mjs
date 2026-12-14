@@ -1,101 +1,118 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { clientScript, formPage, mapScript, planPage, shortlistPage } from './move-plan-app/views.mjs';
-import { extractListingPhoto, isListingImage } from './move-plan-app/core.mjs';
+import { isListingImage } from './move-plan-app/core.mjs';
 
-const listingPage = 'https://tobyrussell.northgroupre.com/property/104-1238052-170-virginia-dare-drive-lexington-NC-27295';
-const listingHtml = '<!doctype html><head><meta property="og:image" content="https://d36xftgacqn2p.cloudfront.net/listingphotos104/1238052-1.jpg?v=1797024401"></head><body></body>';
-const pulledPhoto = extractListingPhoto(listingHtml, listingPage);
-
+const routes = JSON.parse(readFileSync(new URL('./preview-routes.json', import.meta.url), 'utf8'));
 const id = 'a'.repeat(64);
 const workplace = { lat: 36.1199, lon: -80.0737, label: 'Kernersville, NC', input: 'Kernersville, NC' };
 const search = { lat: 36.0998, lon: -80.2441, label: 'Winston-Salem, NC' };
-const stop = { lat: 36.102, lon: -80.224, input: 'Example grocery', label: 'Example grocery, Winston-Salem' };
+const carter = { lat: 36.12138, lon: -80.30832 };
+const alpine = { lat: 36.10084, lon: -80.33862 };
+const branch = (key, lat, lon, label) => ({ lat, lon, label, miles: routes[key].miles, minutes: routes[key].minutes, path: routes[key].path });
 const tripGuide = {
-  origin: workplace, originKind: 'work', search, searchKind: 'city',
-  commute: {
-    miles: 10.7, minutes: 16,
-    path: { type: 'LineString', coordinates: [
-      [search.lon, search.lat], [-80.225, 36.103], [-80.194, 36.102],
-      [-80.156, 36.107], [-80.104, 36.115], [workplace.lon, workplace.lat]
-    ] }
-  },
+  origin: workplace,
+  originKind: 'work',
+  search,
+  searchKind: 'city',
+  commute: routes.commute,
   destinations: [
-    { ...stop, kind: 'place', name: stop.input, miles: 9.4, minutes: 14 }
+    {
+      kind: 'place', name: 'Starbucks', input: 'Starbuscks', lat: 36.11645, lon: -80.31268,
+      label: 'Starbucks, 3331 Robinhood Road, Winston-Salem',
+      miles: routes.sb_robinhood.miles, minutes: routes.sb_robinhood.minutes,
+      branches: [
+        branch('sb_robinhood', 36.11645, -80.31268, 'Starbucks, Robinhood Road, Winston-Salem'),
+        branch('sb_cloverdale', 36.09052, -80.27482, 'Starbucks, Cloverdale Avenue, Winston-Salem'),
+        branch('sb_kernersville', 36.1083, -80.09784, 'Starbucks, South Main Street, Kernersville')
+      ]
+    },
+    {
+      kind: 'place', name: 'Home Depot', input: 'home depot', lat: 36.06778, lon: -80.31561,
+      label: 'The Home Depot, Hanes Mall Boulevard, Winston-Salem',
+      miles: routes.hd_hanes.miles, minutes: routes.hd_hanes.minutes,
+      branches: [
+        branch('hd_hanes', 36.06778, -80.31561, 'The Home Depot, Hanes Mall Boulevard, Winston-Salem'),
+        branch('hd_university', 36.1779, -80.27263, 'The Home Depot, University Parkway, Winston-Salem')
+      ]
+    },
+    {
+      kind: 'place', name: 'Harris Teeter', input: 'Harristeeter', lat: 36.11799, lon: -80.31071,
+      label: 'Harris Teeter, Whitaker Road, Winston-Salem',
+      miles: routes.ht_whitaker.miles, minutes: routes.ht_whitaker.minutes,
+      branches: [
+        branch('ht_whitaker', 36.11799, -80.31071, 'Harris Teeter, Whitaker Road, Winston-Salem'),
+        branch('ht_ardmore', 36.09019, -80.28581, 'Harris Teeter, Lower Mall Drive, Winston-Salem'),
+        branch('ht_kernersville', 36.10719, -80.09471, 'Harris Teeter, South Main Street, Kernersville')
+      ]
+    }
   ]
 };
 const areas = [
   {
-    id: 'west', label: 'A', group: 'Your preferred city', title: 'West Winston-Salem', city: 'Winston-Salem',
-    reason: 'About 16 minutes to work, past your 15-minute target. Example grocery is about 12 minutes away. $285,000 reference home, under your $350,000 budget.',
-    note: 'A reference home on the west side of the city you named.',
-    price: 285000, beds: 3, sqft: 1600, acres: 0.35, address: '100 Example Lane, Winston-Salem, NC',
-    lat: 36.09, lon: -80.31,
-    workRoute: { minutes: 16, miles: 10.7 },
-    stops: [{ label: 'Example grocery', minutes: 12, miles: 6.2 }],
-    path: { type: 'LineString', coordinates: [[-80.31, 36.09], [-80.22, 36.10], [workplace.lon, workplace.lat]] }
-  },
-  {
-    id: 'edge', label: 'B', group: 'Also worth a look', title: 'Closer to Kernersville', city: 'Kernersville',
-    reason: 'Shorter drive to work than the other reference home (8 min versus 16 min). $310,000 reference home, under your $350,000 budget.',
-    note: 'A second area, based on the reference home closer to work.',
-    price: 310000, beds: 3, sqft: 1700, acres: 0.4, address: '200 Example Road, Kernersville, NC',
-    lat: 36.112, lon: -80.09,
-    workRoute: { minutes: 8, miles: 4.1 },
-    stops: [{ label: 'Example grocery', minutes: 18, miles: 11 }],
-    path: { type: 'LineString', coordinates: [[-80.09, 36.112], [workplace.lon, workplace.lat]] }
+    id: 'carter', label: 'A', group: 'Your preferred city', title: 'Carter Circle reference', city: 'Winston-Salem',
+    reason: 'About 26 minutes to work, inside a 30-minute target. $347,500 reference home, under a $350,000 budget.',
+    note: 'One reference home on file. Its price is this house, not a price for the whole area.',
+    price: 347500, beds: 3, sqft: 0, acres: 1.22, address: '220 Carter Circle, Winston-Salem, NC 27106',
+    lat: carter.lat, lon: carter.lon,
+    workRoute: { minutes: routes.carter_work.minutes, miles: routes.carter_work.miles },
+    stops: [
+      { label: 'Starbucks', minutes: routes.sb_robinhood.minutes },
+      { label: 'Harris Teeter', minutes: routes.ht_whitaker.minutes },
+      { label: 'Home Depot', minutes: routes.hd_hanes.minutes }
+    ],
+    path: routes.carter_work.path
   }
 ];
-const openAreas = [
-  { id: 'ws', label: 'A', group: 'Suggested area', title: 'Winston-Salem reference', city: 'Winston-Salem', reason: 'About 16 minutes to work. Example grocery is about 12 minutes away. $285,000 reference home, under your $350,000 budget.', note: 'Highest ranked from the reference homes on file.', price: 285000, beds: 3, sqft: 1600, acres: 0.35, address: '100 Example Lane, Winston-Salem, NC', lat: 36.09, lon: -80.31, workRoute: { minutes: 16, miles: 10.7 }, stops: [{ label: 'Example grocery', minutes: 12 }] },
-  { id: 'kv', label: 'B', group: 'Suggested area', title: 'Kernersville reference', city: 'Kernersville', reason: 'Shorter drive to work than the other reference home (8 min versus 16 min). $310,000 reference home, under your $350,000 budget.', note: 'Reference home closer to the workplace.', price: 310000, beds: 3, sqft: 1700, acres: 0.4, address: '200 Example Road, Kernersville, NC', lat: 36.112, lon: -80.09, workRoute: { minutes: 8, miles: 4.1 }, stops: [{ label: 'Example grocery', minutes: 18 }] },
-  { id: 'tv', label: 'C', group: 'Suggested area', title: 'Thomasville reference', city: 'Thomasville', reason: 'About 28 minutes to work, inside your 30-minute target. $265,000 reference home, under your $350,000 budget.', note: 'Reference home with the lowest price on file.', price: 265000, beds: 3, sqft: 1500, acres: 0.5, address: '300 Example Street, Thomasville, NC', lat: 35.88, lon: -80.08, workRoute: { minutes: 28, miles: 18.4 }, stops: [{ label: 'Example grocery', minutes: 24 }] }
-];
-const openId = 'b'.repeat(64);
-const openLead = {
-  id: openId, status: 'DRAFT',
+const lead = {
+  id, status: 'SENT',
   data: JSON.stringify({
-    firstname: 'alex',
-    buyer_guide__area_of_interest: 'not sure',
+    firstname: 'jimmy',
+    buyer_guide__area_of_interest: 'winston salem',
     buyer_guide__work_address_or_city: 'Kernersville, NC',
     buyer_guide__maximum_commute_minutes: '30',
     buyer_guide___maximum_home_budget: '350000',
     buyer_guide__minimum_bedrooms: '3',
     buyer_guide__home_type: 'Existing single-family home',
     buyer_guide__yard_preference: 'A good-sized yard',
-    buyer_guide___everyday_places: stop.input,
-    move_plan_shortlist: []
-  }),
-  plan: JSON.stringify({
-    welcome: 'Here’s a starting point based on your budget, drive, and the places you like to go.',
-    areas: openAreas, work: workplace, places: [stop], tripGuide
-  })
-};
-const lead = {
-  id, status: 'DRAFT',
-  data: JSON.stringify({
-    firstname: 'alex',
-    buyer_guide__area_of_interest: 'winston salem',
-    buyer_guide__work_address_or_city: 'Kernersville, NC',
-    buyer_guide__maximum_commute_minutes: '15',
-    buyer_guide___maximum_home_budget: '350000',
-    buyer_guide__minimum_bedrooms: '3',
-    buyer_guide__home_type: 'Existing single-family home',
-    buyer_guide__yard_preference: 'A good-sized yard',
-    buyer_guide___everyday_places: stop.input,
+    buyer_guide___everyday_places: 'Starbuscks\nhome depot\nHarristeeter',
     move_plan_shortlist: [
-      { address: 'Example property A · Winston-Salem', price: 285000, features: '3 bedrooms · 2 baths · 0.35 acre', notes: 'Synthetic property for design review. Photo pulled from the listing page.', url: listingPage, driveMinutes: 16, photo: pulledPhoto },
-      { address: 'Example property B · Winston-Salem', price: 325000, features: '4 bedrooms · 2 baths · 0.50 acre', notes: 'Synthetic property for design review. No listing photo on file.', url: 'https://triadhomesandliving.com/search/', driveMinutes: 18 }
+      {
+        address: '220 Carter Circle, Winston-Salem, NC 27106',
+        price: 347500,
+        features: '3 bedrooms · 2 baths · 1.22 acres',
+        notes: 'A larger lot. Drive time below is from this address to Kernersville.',
+        url: 'https://triadhomesandliving.com/search/',
+        driveMinutes: routes.carter_work.minutes,
+        lat: carter.lat, lon: carter.lon,
+        photo: 'https://d36xftgacqn2p.cloudfront.net/listingphotos104/1239843-1.jpg'
+      },
+      {
+        address: '670 Alpine Road, Winston-Salem, NC 27104',
+        price: 359900,
+        features: '3 bedrooms · 2 baths · 0.45 acre',
+        notes: 'Closer to the top of the price range for this budget.',
+        url: 'https://triadhomesandliving.com/search/',
+        driveMinutes: 30,
+        lat: alpine.lat, lon: alpine.lon,
+        photo: 'https://d36xftgacqn2p.cloudfront.net/listingphotos104/1235382-1.jpg'
+      }
     ]
   }),
   plan: JSON.stringify({
-    welcome: 'Hi alex, here’s a starting point for your move to winston salem. I’ve compared your home priorities with the work trip and regular stops you shared.',
-    routingNote: 'Preview values are illustrative and should not be used for trip planning.',
-    generatedAt: '2026-12-12T20:00:00Z',
-    areas, work: workplace, places: [stop], tripGuide
+    welcome: 'Here’s a starting point for your move to Winston-Salem. The homes below sit in the price range for your budget, with drive times from the addresses to Kernersville.',
+    routingNote: 'Driving estimates use OpenStreetMap road data and exclude live traffic.',
+    generatedAt: '2026-12-14T16:00:00Z',
+    areas, work: workplace, homePins: [
+      { ...carter, address: '220 Carter Circle, Winston-Salem, NC 27106', label: '220 Carter Circle' },
+      { ...alpine, address: '670 Alpine Road, Winston-Salem, NC 27104', label: '670 Alpine Road' }
+    ],
+    places: tripGuide.destinations,
+    tripGuide
   })
 };
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1:8791');
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { 'content-type': 'application/json' });
@@ -122,11 +139,12 @@ createServer(async (request, response) => {
     return;
   }
   let result;
-  if (url.pathname === '/open') result = planPage(openLead);
-  else if (url.pathname === '/' || url.pathname === '/plan' || url.pathname === '/move-plan/' + id) result = planPage(lead);
+  if (url.pathname === '/' || url.pathname === '/plan' || url.pathname === '/move-plan/' + id) result = planPage(lead);
   else if (url.pathname === '/homes' || url.pathname === '/homes/' + id) result = shortlistPage(lead);
   else if (url.pathname === '/intake') result = formPage(url.searchParams.get('city') || '');
   else result = new Response('Preview page not found.', { status: 404 });
   response.writeHead(result.status, Object.fromEntries(result.headers));
   response.end(request.method === 'HEAD' ? undefined : await result.text());
-}).listen(8791, '127.0.0.1', () => console.log('Design preview at http://127.0.0.1:8791'));
+});
+const port = Number(process.env.PORT) || 8791;
+server.listen(port, '127.0.0.1', () => console.log('Design preview at http://127.0.0.1:' + port + '/plan'));

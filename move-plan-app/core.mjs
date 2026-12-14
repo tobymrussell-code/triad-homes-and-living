@@ -42,8 +42,10 @@ export function cleanShortlist(items){
    if(!isListingImage(pic.href)&&!isOwnListingPage(pic.href))throw new Error('Use a photo from your site, or paste your listing page in the listing link and leave this blank.');
    photo=pic.href;
   }
-  return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{}),...(photo?{photo}:{})};
- });
+  const lat=Number(item.lat),lon=Number(item.lon);
+  const located=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=33&&lat<=37&&lon>=-84&&lon<=-75;
+  return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{}),...(photo?{photo}:{}),...(located?{lat,lon}:{})};
+});
 }
 export const BUDGET_MIN = 125000;
 export const BUDGET_MAX = 1000000;
@@ -260,6 +262,67 @@ export function cardImageUrl(photo){
  if(isListingImage(photo))return '/listing-photo?img='+encodeURIComponent(photo);
  return '';
 }
+const STREET_SKIP=new Set(['drive','dr','road','rd','street','st','avenue','ave','lane','ln','court','ct','circle','cir','boulevard','blvd','way','place','pl','north','south','east','west','winston','salem','kernersville','greensboro','high','point','carolina','the','and']);
+export function streetParts(address){
+ const text=String(address??'').toLowerCase().replace(/\./g,' ');
+ const num=(text.match(/\b\d{2,6}\b/)||[])[0]||'';
+ const name=text.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).find(word=>word.length>3&&word!==num&&!STREET_SKIP.has(word))||'';
+ return {num,name};
+}
+export function htmlMentionsAddress(html,address){
+ const {num,name}=streetParts(address);
+ if(!num||!name)return false;
+ const text=String(html??'').toLowerCase();
+ return text.includes(num)&&text.includes(name);
+}
+export function mlsPhotoUrl(mlsId){
+ if(!/^\d{5,10}$/.test(String(mlsId??'')))return '';
+ return `https://d36xftgacqn2p.cloudfront.net/listingphotos104/${mlsId}-1.jpg`;
+}
+export function mlsIdFromUrl(url){
+ const match=String(url??'').match(/\/property\/104-(\d{5,10})(?:-|$)/i);
+ return match?match[1]:'';
+}
+export function photoFromListingHtml(html,pageUrl,address=''){
+ const text=String(html||'');
+ if(/Just a moment|cf-mitigated/i.test(text)&&!/og:image/i.test(text))return '';
+ if(address&&!htmlMentionsAddress(text,address))return '';
+ if(address){
+  const {num,name}=streetParts(address);
+  const lower=text.toLowerCase();
+  let from=0;
+  while(from<lower.length){
+   const at=lower.indexOf(num,from);
+   if(at<0)break;
+   const slice=text.slice(Math.max(0,at-2500),at+2500);
+   if(slice.toLowerCase().includes(name)){
+    const near=extractListingPhoto(slice,pageUrl);
+    if(near)return near;
+    const nearby=slice.match(/\/property\/104-(\d{5,10})-/i);
+    if(nearby)return mlsPhotoUrl(nearby[1]);
+   }
+   from=at+num.length;
+  }
+ }
+ const ids=[...new Set([...text.matchAll(/\/property\/104-(\d{5,10})-/gi)].map(match=>match[1]))];
+ if(ids.length===1)return mlsPhotoUrl(ids[0]);
+ if(!address)return extractListingPhoto(text,pageUrl);
+ const title=(text.match(/<title>([^<]*)<\/title>/i)||[])[1]||'';
+ const {num,name}=streetParts(address);
+ if(num&&name&&title.toLowerCase().includes(num)&&title.toLowerCase().includes(name))return extractListingPhoto(text,pageUrl)||mlsPhotoUrl(ids[0]||'');
+ return '';
+}
+// Homes are picked from $50,000 under the stated maximum to about 4.5% over it.
+export function priceBand(budget){
+ if(!Number.isFinite(budget)||budget<BUDGET_MIN)return null;
+ return {min:budget-50000,max:Math.round(budget*1.045)};
+}
+export function inPriceBand(price,budget){
+ const band=priceBand(budget);
+ if(!band)return true;
+ if(!(Number(price)>0))return true;
+ return price>=band.min&&price<=band.max;
+}
 export function buyerSearchUrl(propertySite=''){
  const site=httpsUrl(propertySite);
  if(site&&!isListingPortal(site.href))return site.href;
@@ -339,7 +402,10 @@ export function areaFitReason(area,b,baseline){
 }
 export function eligible(area,b,now=Date.now()) {
  if (!area.active || !area.source || !Number.isFinite(Date.parse(area.checkedAt)) || Date.parse(area.checkedAt)>now+86400000 || now - Date.parse(area.checkedAt)>30*86400000 || !Number.isFinite(area.lat) || !Number.isFinite(area.lon)) return false;
- if (!(area.price>0) || (b.budget!==null && area.price>b.budget) || area.beds<b.beds) return false;
+ const band=priceBand(b.budget);
+ if (!(area.price>0) || area.beds<b.beds) return false;
+ if (band && (area.price<band.min || area.price>band.max)) return false;
+ if (!band && b.budget!==null && area.price>b.budget) return false;
  if (!b.home.startsWith('Open') && area.homeType!==b.home && !(area.homeType==='Single-family home' && b.home.includes('single-family'))) return false;
  const minLot = {'A good-sized yard':0.25,'An acre or more':1,'Several acres':3}[b.yard] || 0;
  if (minLot && !(area.acres>=minLot)) return false;

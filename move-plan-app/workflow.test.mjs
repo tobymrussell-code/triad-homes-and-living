@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import worker,{drain} from './worker.mjs';
+import worker,{drain,findPhotoByAddress} from './worker.mjs';
 import {reviewSummary,planPage} from './views.mjs';
-import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery} from './engine.mjs';
-import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops,cityUndecided,choosePlanAreas,areaFitReason,cleanShortlist,listingPhoto,extractListingPhoto,cardImageUrl} from './core.mjs';
+import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery,chainLabel,chooseBranches} from './engine.mjs';
+import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops,cityUndecided,choosePlanAreas,areaFitReason,cleanShortlist,listingPhoto,extractListingPhoto,cardImageUrl,priceBand,inPriceBand,photoFromListingHtml} from './core.mjs';
 class D1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));}
  prepare(sql){const db=this.db;let args=[];return {bind(...values){args=values;return this;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){const x=db.prepare(sql).run(...args);return {meta:{changes:Number(x.changes)}};}};}
@@ -14,7 +14,7 @@ class D1 {
 const sample=Object.fromEntries(fields.map(([k,,type])=>[k,Array.isArray(type)?type[0]:type==='number'?'3':'Test']));
 Object.assign(sample,{firstname:'Toby',lastname:'Russell',email:'tobymrussell@gmail.com',phone:'',buyer_guide__area_of_interest:'Lexington, NC',buyer_guide__work_address_or_city:'2 N Main St, Lexington, NC',buyer_guide___maximum_home_budget:'450000',buyer_guide__maximum_commute_minutes:'60',buyer_guide___everyday_places:'Food Lion, Lexington NC',buyer_guide__main_priority:'More home for the money',buyer_guide__home_type:'Existing single-family home',buyer_guide__yard_preference:'Open to different lot sizes'});
 sample[CONTACT_CONSENT]='yes';
-const seed=[{id:'a',lat:35.82,lon:-80.25,city:'Lexington'},{id:'b',lat:35.87,lon:-80.28,city:'Lexington'},{id:'c',lat:35.88,lon:-80.08,city:'Thomasville'},{id:'d',lat:36.02,lon:-80.21,city:'Winston Salem'}].map(a=>({...a,title:a.id,address:a.id+' NC',price:300000,beds:4,acres:0.5,sqft:2000,homeType:'Existing single-family home',source:'https://www.zillow.com/',checkedAt:new Date().toISOString().slice(0,10),active:true}));
+const seed=[{id:'a',lat:35.82,lon:-80.25,city:'Lexington'},{id:'b',lat:35.87,lon:-80.28,city:'Lexington'},{id:'c',lat:35.88,lon:-80.08,city:'Thomasville'},{id:'d',lat:36.02,lon:-80.21,city:'Winston Salem'}].map(a=>({...a,title:a.id,address:a.id+' NC',price:430000,beds:4,acres:0.5,sqft:2000,homeType:'Existing single-family home',source:'https://www.zillow.com/',checkedAt:new Date().toISOString().slice(0,10),active:true}));
 const originalFetch=globalThis.fetch;
 test('private access, approval and durable delivery through normal APIs',async()=>{
  const sent=[],pending=[],hubspot=[],env={DB:new D1(),AI:{run:async()=>({response:JSON.stringify({welcome:'Here is your plan.',notes:seed.map(a=>({id:a.id,note:'This example fits your home needs and regular trips.'}))})})},EMAIL:{send:async message=>{sent.push(message);return {messageId:'message-'+sent.length};}}};
@@ -136,8 +136,8 @@ test('private access, approval and durable delivery through normal APIs',async()
   assert.equal((await req('/api/admin/city',{id:'bad',name:'Bad',resources:[{title:'Bad',url:'javascript:alert(1)'}]},adminCookie)).status,400);
   const plan=JSON.parse(lead.plan);
   const draftSave={id:lead.id,revision:1,plan,note:'Looking forward to comparing these with you.'};
-  const home={address:'12 Test Street',price:285000,features:'3 bedrooms · 2 bathrooms · 0.4 acre',notes:'Compare the commute.',url:'https://triadhomesandliving.com/homes/12-test-street',driveMinutes:18};
-  const portalHome={address:'99 Portal Street',price:290000,features:'3 bedrooms · 0.3 acre',notes:'',url:'https://www.zillow.com/homedetails/secret'};
+  const home={address:'12 Test Street',price:420000,features:'3 bedrooms · 2 bathrooms · 0.4 acre',notes:'Compare the commute.',url:'https://triadhomesandliving.com/homes/12-test-street',driveMinutes:18};
+  const portalHome={address:'99 Portal Street',price:440000,features:'3 bedrooms · 0.3 acre',notes:'',url:'https://www.zillow.com/homedetails/secret'};
   assert.equal((await req('/api/admin/save',{...draftSave,shortlist:[{...home,url:'javascript:alert(1)'}]},adminCookie)).status,400);
   assert.equal((await req('/api/admin/save',{...draftSave,shortlist:[home,home]},adminCookie)).status,400);
   assert.equal((await req('/api/admin/save',{...draftSave,propertySite:'https://www.zillow.com/homes/'},adminCookie)).status,400);
@@ -156,7 +156,9 @@ test('private access, approval and durable delivery through normal APIs',async()
   assert.doesNotMatch(buyerHTML,/zillow/i);
   assert.doesNotMatch(buyerHTML,/Choose the locations you’d like to explore/);
   assert.ok(buyerHTML.includes('href="/homes/'+lead.id+'">Open your property shortlist'));
-  assert.match(buyerHTML,/data-map-focus="commute" aria-pressed="true"/);
+  assert.match(buyerHTML,/data-map-focus="all" aria-pressed="true"/);
+  assert.doesNotMatch(buyerHTML,/data-map-focus="commute" aria-pressed="true"/);
+  assert.ok(buyerHTML.indexOf('id="costs"')<buyerHTML.indexOf('id="homes"'));
   assert.match(buyerHTML,/data-map-focus="destination-0"/);
   const publicShortlist=await (await req('/homes/'+lead.id)).text();
   assert.match(publicShortlist,/Open your private property shortlist/);
@@ -165,7 +167,7 @@ test('private access, approval and durable delivery through normal APIs',async()
   assert.equal(homePage.status,200);
   const homesHTML=await homePage.text();
   assert.match(homesHTML,/12 Test Street/);
-  assert.match(homesHTML,/\$285,000/);
+  assert.match(homesHTML,/\$420,000/);
   assert.match(homesHTML,/About 18 min to work/);
   assert.match(homesHTML,/href="https:\/\/triadhomesandliving.com\/homes\/12-test-street"/);
   assert.match(homesHTML,/Ask Toby about this home/);
@@ -258,14 +260,17 @@ test('named stops stay on the plan, chains use the nearest store, and an unmatch
  assert.deepEqual(parsePlaces('home depot\nHarris Teeter, Publix').places,['home depot','Harris Teeter','Publix']);
  assert.equal(chainQuery('home depot','Winston-Salem, NC'),'Home Depot, Winston-Salem, NC');
  assert.equal(chainQuery('walmart','Kernersville, NC'),'Walmart, Kernersville, NC');
+ assert.equal(chainLabel('Starbuscks'),'Starbucks');
+ assert.equal(chainLabel('harristeeter'),'Harris Teeter');
+ assert.equal(chainQuery('Starbuscks','Winston-Salem, NC'),'Starbucks, Winston-Salem, NC');
  const raw='home depot\nHarris Teeter\nPublix';
  const reconciled=withNamedStops({destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.2,label:'The Home Depot'}]},raw);
  assert.deepEqual(reconciled.destinations.filter(stop=>stop.unmatched).map(stop=>stop.name),['Harris Teeter','Publix']);
  const shown=await planPage({id:'c'.repeat(64),status:'DRAFT',data:JSON.stringify({...sample,buyer_guide___everyday_places:raw,buyer_guide__area_of_interest:'Winston-Salem, NC'}),plan:JSON.stringify({welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville, NC'},tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville, NC'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem, NC'},commute:{miles:10,minutes:16},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.2,label:'The Home Depot, Winston-Salem',miles:8,minutes:14}]}})}).text();
  assert.match(shown,/home depot/i);
- assert.match(shown,/Harris Teeter/);
- assert.match(shown,/Publix/);
- assert.match(shown,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
+ assert.doesNotMatch(shown,/Toby will check it/);
+ assert.doesNotMatch(shown,/Harris Teeter/);
+ assert.doesNotMatch(shown,/Publix/);
  const review=reviewSummary({id:'c'.repeat(64),data:{...sample,buyer_guide___everyday_places:raw},plan:{welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville'},tripGuide:{originKind:'work',origin:{label:'Kernersville',lat:36.12,lon:-80.07},commute:{miles:10,minutes:16},destinations:[{kind:'place',input:'home depot',name:'home depot',lat:36.1,lon:-80.2,label:'Depot'}]}},note:''});
  assert.match(review,/Stops to correct before approval/);
  assert.match(review,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
@@ -295,6 +300,19 @@ test('named stops stay on the plan, chains use the nearest store, and an unmatch
   await seed(query,box,anchors,null);
  }
  await seed('mystery shop',box,anchors,null);
+ const live=[searchPoint];
+ const second={lat:36.11,lon:-80.1,label:'The Home Depot, Kernersville',approximate:true};
+ const walmartNear={lat:36.105,lon:-80.12,label:'Walmart, Kernersville',approximate:true};
+ async function seedList(query,value){
+  await db.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind('list:'+placeLookupKey(query,box,live),JSON.stringify(value),Date.now()+1e8).run();
+ }
+ await seedList('Home Depot, Winston-Salem, NC',[near,second]);
+ await seedList('Home Depot, Kernersville, NC',[second]);
+ await seedList('Walmart, Winston-Salem, NC',[walmart,walmartNear]);
+ await seedList('Walmart, Kernersville, NC',[walmartNear]);
+ for(const point of [near,second,walmart,walmartNear]){
+  await db.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind(`drive:${searchPoint.lon},${searchPoint.lat};${point.lon},${point.lat}`,JSON.stringify({miles:4.2,minutes:9,path:{type:'LineString',coordinates:[[searchPoint.lon,searchPoint.lat],[point.lon,point.lat]]},lat:point.lat,lon:point.lon,label:point.label}),Date.now()+1e8).run();
+ }
  const commute={minutes:16,miles:10.7,path:{type:'LineString',coordinates:[[searchPoint.lon,searchPoint.lat],[work.lon,work.lat]]},checkedAt:new Date().toISOString()};
  await db.prepare('INSERT INTO geo_cache VALUES(?,?,?)').bind(`guide-route:${searchPoint.lon},${searchPoint.lat};${work.lon},${work.lat}`,JSON.stringify(commute),Date.now()+1e8).run();
  const matrixKey=`matrix:${work.lon},${work.lat};${near.lon},${near.lat};${walmart.lon},${walmart.lat}`;
@@ -312,8 +330,8 @@ test('named stops stay on the plan, chains use the nearest store, and an unmatch
  const html=await planPage({id:'d'.repeat(64),status:'DRAFT',data:JSON.stringify(data),plan:JSON.stringify(plan)}).text();
  assert.match(html,/home depot/i);
  assert.match(html,/walmart/i);
- assert.match(html,/mystery shop/i);
- assert.match(html,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
+ assert.doesNotMatch(html,/mystery shop/i);
+ assert.doesNotMatch(html,/Toby will check it/);
  assert.doesNotMatch(html,/Greensboro/);
 });
 test('secondary areas, undecided buyers, and listing photos stay on real records',async()=>{
@@ -346,7 +364,7 @@ test('secondary areas, undecided buyers, and listing photos stay on real records
  assert.throws(()=>cleanShortlist([{address:'1 Example',price:280000,features:'',notes:'',url:'https://triadhomesandliving.com/a',photo:'https://photos.zillowstatic.com/fp/x.jpg'}]),/Portal photos/);
  assert.equal(listingPhoto('https://www.zillow.com/photo.jpg'),'');
  const areas=named.map((area,index)=>({...area,note:'Reference home on file.',reason:areaFitReason(area,namedBuyer,index?named[0]:null)}));
- const html=await planPage({id:'e'.repeat(64),status:'SENT',data:JSON.stringify({...sample,buyer_guide__area_of_interest:'Winston-Salem',buyer_guide___everyday_places:'home depot',move_plan_shortlist:[{address:'With photo',price:280000,features:'3 bedrooms · 0.4 acre',notes:'',url:'https://triadhomesandliving.com/search/',photo:'https://triadhomesandliving.com/assets/area-winston-salem.webp'},{address:'No photo',price:300000,features:'3 bedrooms',notes:'',url:'https://www.zillow.com/homedetails/secret'}]}),plan:JSON.stringify({welcome:'Here is your plan.',areas,work:{lat:36.12,lon:-80.07,label:'Kernersville'},tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem'},commute:{miles:10,minutes:14},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.22,label:'Home Depot',miles:8,minutes:12}]}})}).text();
+ const html=await planPage({id:'e'.repeat(64),status:'SENT',data:JSON.stringify({...sample,buyer_guide__area_of_interest:'Winston-Salem',buyer_guide___everyday_places:'home depot',move_plan_shortlist:[{address:'With photo',price:420000,features:'3 bedrooms · 0.4 acre',notes:'',url:'https://triadhomesandliving.com/search/',photo:'https://triadhomesandliving.com/assets/area-winston-salem.webp'},{address:'No photo',price:440000,features:'3 bedrooms',notes:'',url:'https://www.zillow.com/homedetails/secret'}]}),plan:JSON.stringify({welcome:'Here is your plan.',areas,work:{lat:36.12,lon:-80.07,label:'Kernersville'},tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem'},commute:{miles:10,minutes:14},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.22,label:'Home Depot',miles:8,minutes:12}]}})}).text();
  assert.match(html,/Also worth a look/);
  assert.match(html,/Kernersville/);
  assert.match(html,/src="https:\/\/triadhomesandliving.com\/assets\/area-winston-salem.webp"/);
@@ -354,7 +372,7 @@ test('secondary areas, undecided buyers, and listing photos stay on real records
  assert.match(html,/Ask Toby about this home/);
  assert.doesNotMatch(html,/zillow/i);
 });
-test('listing pages yield their main photo and portal images stay off the card',()=>{
+test('listing pages yield their main photo and portal images stay off the card',async()=>{
  const page='https://tobyrussell.northgroupre.com/property/104-1238052-170-virginia-dare-drive-lexington-NC-27295';
  const main='https://d36xftgacqn2p.cloudfront.net/listingphotos104/1238052-1.jpg?v=1';
  const html=`<html><head><meta property="og:image" content="${main}"><meta property="og:image" content="https://www.zillow.com/a.jpg"></head><img src="https://d36xftgacqn2p.cloudfront.net/listingphotos104/thumbnails/1238052-1.jpg"><script>"photo":"https://d36xftgacqn2p.cloudfront.net/listingphotos104/999-1.jpg"</script></html>`;
@@ -365,6 +383,55 @@ test('listing pages yield their main photo and portal images stay off the card',
  assert.match(cardImageUrl(main),/^\/listing-photo\?img=/);
  assert.equal(cardImageUrl('https://triadhomesandliving.com/assets/area-winston-salem.webp'),'https://triadhomesandliving.com/assets/area-winston-salem.webp');
  assert.equal(listingPhoto('https://photos.zillowstatic.com/fp/x.jpg'),'');
+ const pageHtml='<html><title>2705 Midpines Drive</title><body><a href="/property/104-1239152-2705-midpines-drive">2705 Midpines Drive</a></body></html>';
+ assert.equal(photoFromListingHtml(pageHtml,'https://tobyrussell.northgroupre.com/index.php','2705 Midpines Dr, Winston-Salem, NC 27127'),'https://d36xftgacqn2p.cloudfront.net/listingphotos104/1239152-1.jpg');
+ assert.equal(photoFromListingHtml('<title>Just a moment...</title><p>cf-mitigated</p>','https://tobyrussell.northgroupre.com/index.php','2705 Midpines Dr'),'');
+ assert.deepEqual(priceBand(350000),{min:300000,max:Math.round(350000*1.045)});
+ assert.equal(inPriceBand(189900,350000),false);
+ assert.equal(inPriceBand(285000,350000),false);
+ assert.equal(inPriceBand(320000,350000),true);
+ assert.equal(inPriceBand(365000,350000),true);
+ const bandBuyer={budget:350000,beds:3,home:'Existing single-family home',yard:'A good-sized yard',city:'Winston-Salem',priority:'A balance of these priorities'};
+ assert.equal(eligible({...seed[0],price:285000,acres:0.4,beds:3},bandBuyer),false);
+ assert.equal(eligible({...seed[0],price:320000,acres:0.4,beds:3},bandBuyer),true);
+ const branches=chooseBranches([
+  {lat:36.07,lon:-79.82,label:'Home Depot, Greensboro'},
+  {lat:36.10,lon:-80.22,label:'Home Depot, Winston-Salem'},
+  {lat:36.12,lon:-80.08,label:'Home Depot, Kernersville'},
+  {lat:36.11,lon:-80.09,label:'Home Depot, Kernersville east'}
+ ],'Home Depot',[{lat:36.09,lon:-80.25}],{type:'LineString',coordinates:[[-80.25,36.09],[-80.07,36.12]]},3);
+ assert.equal(branches.length,3);
+ assert.ok(branches.some(branch=>/Winston-Salem/.test(branch.label)));
+ assert.ok(branches.every(branch=>!/Greensboro/.test(branch.label)));
+ const bandPage=await planPage({id:'f'.repeat(64),status:'SENT',data:JSON.stringify({...sample,firstname:'jimmy',buyer_guide__area_of_interest:'Winston-Salem',[BUDGET_FIELD]:'350000',buyer_guide___everyday_places:'Starbuscks\nhome depot',move_plan_shortlist:[{address:'2705 Midpines Dr, Winston-Salem, NC 27127',price:285000,features:'3 bedrooms',notes:'',url:'https://www.zillow.com/homedetails/secret',lat:36.06,lon:-80.22},{address:'320 Example Rd, Winston-Salem, NC',price:320000,features:'3 bedrooms',notes:'',url:'https://triadhomesandliving.com/search/',lat:36.08,lon:-80.24,photo:'https://d36xftgacqn2p.cloudfront.net/listingphotos104/1239152-1.jpg'}]}),plan:JSON.stringify({welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville'},homePins:[],tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem'},commute:{miles:10,minutes:16,path:{type:'LineString',coordinates:[[-80.24,36.1],[-80.07,36.12]]}},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.22,label:'Home Depot, Winston-Salem',miles:4.2,minutes:9,branches:[{lat:36.1,lon:-80.22,label:'Home Depot, Winston-Salem',miles:4.2,minutes:9,path:{type:'LineString',coordinates:[[-80.24,36.1],[-80.22,36.1]]}},{lat:36.12,lon:-80.08,label:'Home Depot, Kernersville',miles:2.1,minutes:5,path:{type:'LineString',coordinates:[[-80.24,36.1],[-80.08,36.12]]}}]}]}})}).text();
+ assert.doesNotMatch(bandPage,/2705 Midpines/);
+ assert.doesNotMatch(bandPage,/\$285,000/);
+ assert.match(bandPage,/320 Example Rd/);
+ assert.match(bandPage,/\$300,000 to \$365,750/);
+ assert.match(bandPage,/listing-photo\?img=/);
+ assert.match(bandPage,/2 nearby/);
+ assert.match(bandPage,/Map legend/);
+ assert.doesNotMatch(bandPage,/zillow/i);
+ assert.ok(bandPage.indexOf('id="costs"')<bandPage.indexOf('Homes that match now'));
+ const outsideReview=reviewSummary({id:'f'.repeat(64),data:{...sample,[BUDGET_FIELD]:'350000',move_plan_shortlist:[{address:'2705 Midpines Dr',price:285000,url:'https://triadhomesandliving.com/search/'}]},plan:{welcome:'Here',areas:[],tripGuide:{destinations:[]}},note:''});
+ assert.match(outsideReview,/Homes outside the search range/);
+ assert.match(outsideReview,/2705 Midpines Dr/);
+});
+test('a shortlist address can fill its listing photo without a buyer session',async()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const href=String(url);
+  if(href.includes('northgroupre.com'))return new Response('<html><title>2705 Midpines Drive</title><a href="/property/104-1239152-2705-midpines-drive">2705 Midpines Drive, Winston-Salem</a></html>',{headers:{'content-type':'text/html'}});
+  if(href.includes('listingphotos104/1239152'))return new Response(Uint8Array.from([0xff,0xd8,0xff]),{status:200,headers:{'content-type':'image/jpeg'}});
+  throw new Error('Unexpected '+href);
+ };
+ try{
+  const photo=await findPhotoByAddress(new D1(),'2705 Midpines Dr, Winston-Salem, NC 27127');
+  assert.equal(photo,'https://d36xftgacqn2p.cloudfront.net/listingphotos104/1239152-1.jpg');
+  const img=await worker.fetch(new Request(ORIGIN+'/listing-photo?img='+encodeURIComponent(photo)),{DB:new D1()},{waitUntil(){}});
+  assert.equal(img.status,200);
+  assert.match(img.headers.get('content-type'),/image\/jpeg/);
+ }finally{globalThis.fetch=original;}
 });
 test('stale evidence, budget, yard and separation prevent unsupported matches',()=>{
  const b={budget:400000,beds:3,home:'Existing single-family home',yard:'An acre or more',city:'Lexington',priority:'A shorter drive to work'};

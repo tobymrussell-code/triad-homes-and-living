@@ -8,8 +8,30 @@ const routeMetrics=(seconds,meters)=>({
 export const localBounds=p=>p?`${p.lon-0.75},${p.lat+0.6},${p.lon+0.75},${p.lat-0.6}`:TRIAD_BOUNDS;
 export const tightBounds=p=>p?`${p.lon-0.28},${p.lat+0.22},${p.lon+0.28},${p.lat-0.22}`:TRIAD_BOUNDS;
 const CHAINS=[[/^(?:the\s+)?home\s*depot$/i,'Home Depot'],[/^(?:the\s+)?lowe['’]?s$/i,"Lowe's"],[/^(?:the\s+)?walmart$/i,'Walmart'],[/^(?:the\s+)?publix$/i,'Publix'],[/^(?:the\s+)?harris\s*teeter$/i,'Harris Teeter'],[/^(?:the\s+)?food\s*lion$/i,'Food Lion'],[/^(?:the\s+)?aldi$/i,'Aldi'],[/^(?:the\s+)?lidl$/i,'Lidl'],[/^(?:the\s+)?starbucks$/i,'Starbucks'],[/^(?:the\s+)?target$/i,'Target'],[/^(?:the\s+)?costco$/i,'Costco'],[/^(?:the\s+)?kroger$/i,'Kroger'],[/^(?:the\s+)?trader\s*joe['’]?s$/i,"Trader Joe's"],[/^(?:the\s+)?whole\s*foods$/i,'Whole Foods'],[/^(?:the\s+)?cvs$/i,'CVS'],[/^(?:the\s+)?walgreens$/i,'Walgreens']];
+const letters=value=>String(value||'').toLowerCase().replace(/[^a-z]/g,'');
+function editDistance(a,b){
+ const rows=Array.from({length:a.length+1},(_,i)=>[i]);
+ for(let j=1;j<=b.length;j++)rows[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)rows[i][j]=a[i-1]===b[j-1]?rows[i-1][j-1]:1+Math.min(rows[i-1][j],rows[i][j-1],rows[i-1][j-1]);
+ return rows[a.length][b.length];
+}
+export function chainLabel(text){
+ const raw=String(text||'').trim();
+ const exact=CHAINS.find(([pattern])=>pattern.test(raw));
+ if(exact)return exact[1];
+ const key=letters(raw);
+ if(key.length<5)return '';
+ let best='',dist=99;
+ for(const [,label] of CHAINS){
+  const norm=letters(label);
+  const gap=editDistance(key,norm);
+  const limit=norm.length>=8?2:1;
+  if(gap>0&&gap<=limit&&gap<dist){best=label;dist=gap;}
+ }
+ return best;
+}
 export function chainQuery(text,city){
- const label=CHAINS.find(([pattern])=>pattern.test(String(text||'').trim()))?.[1];
+ const label=chainLabel(text);
  if(!label)return '';
  const town=String(city||'').replace(/,?\s*(nc|north carolina)\b/ig,'').replace(/\s+/g,' ').trim();
  if(town.length<2)return '';
@@ -42,6 +64,37 @@ async function cached(db,key,work,ttl=7*86400000) {
  await db.prepare('INSERT INTO geo_cache(key,data,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data,expires_at=excluded.expires_at').bind(key,JSON.stringify(value),Date.now()+(value===null?300000:ttl)).run();
  return value;
 }
+export function distanceToPath(point,path){
+ const coords=path?.coordinates||[];
+ if(!coords.length||!Number.isFinite(Number(point?.lat)))return Infinity;
+ let best=Infinity;
+ for(const pair of coords){
+  if(!Array.isArray(pair)||pair.length<2)continue;
+  best=Math.min(best,distance(point,{lat:Number(pair[1]),lon:Number(pair[0])}));
+ }
+ return best;
+}
+export function chooseBranches(candidates,chain,anchors,path,limit=3){
+ const name=letters(chain);
+ const hits=(candidates||[]).filter(item=>Number.isFinite(Number(item?.lat))&&Number.isFinite(Number(item?.lon)));
+ const named=name?hits.filter(item=>letters(item.label).includes(name)):hits;
+ const pool=named.length?named:hits;
+ const points=[].concat(anchors??[]).filter(item=>Number.isFinite(Number(item?.lat))&&Number.isFinite(Number(item?.lon)));
+ const score=item=>Math.min(...(points.length?points.map(anchor=>distance(item,anchor)):[Infinity]),distanceToPath(item,path));
+ const useful=item=>{
+  const toLive=points.length?Math.min(...points.map(anchor=>distance(item,anchor))):Infinity;
+  return toLive<=8||distanceToPath(item,path)<=2;
+ };
+ const near=pool.filter(useful);
+ const ranked=(near.length?near:pool.slice(0,1)).sort((a,b)=>score(a)-score(b)||distance(a,points[0]||a)-distance(b,points[0]||b));
+ const chosen=[];
+ for(const hit of ranked){
+  if(chosen.length>=limit)break;
+  if(chosen.some(other=>distance(other,hit)<0.35))continue;
+  chosen.push(hit);
+ }
+ return chosen;
+}
 export async function locate(db,text,viewbox,anchors) {
  const q=text.slice(0,300);
  const points=[].concat(anchors??[]).filter(a=>a&&Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon)));
@@ -57,6 +110,28 @@ export async function locate(db,text,viewbox,anchors) {
   if(!chosen) return null;
   return {lat:chosen.lat,lon:chosen.lon,label:chosen.label,input:q,source:'OpenStreetMap / Nominatim',checkedAt:new Date().toISOString(),approximate:!/^\d+\s/.test(q)};
  },30*86400000);
+}
+export async function locateMany(db,text,viewbox,anchors){
+ const q=String(text||'').slice(0,300);
+ const points=[].concat(anchors??[]).filter(a=>a&&Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon)));
+ return cached(db,'list:'+placeLookupKey(q,viewbox,points),async()=>{
+  await new Promise(resolve=>setTimeout(resolve,1100));
+  const url=new URL('https://nominatim.openstreetmap.org/search');
+  url.search=new URLSearchParams({q,format:'jsonv2',countrycodes:'us',limit:'10',addressdetails:'1',...(viewbox?{viewbox,bounded:'1'}:{})});
+  const list=await fetchJSON(url);
+  return (list||[]).map(item=>({lat:Number(item.lat),lon:Number(item.lon),label:item.display_name,input:q,source:'OpenStreetMap / Nominatim',checkedAt:new Date().toISOString(),approximate:true})).filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lon));
+ },30*86400000);
+}
+async function driveBetween(db,from,to){
+ if(!from||!to)return null;
+ return cached(db,`drive:${from.lon},${from.lat};${to.lon},${to.lat}`,async()=>{
+  const data=await fetchJSON(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`);
+  const route=data.routes?.[0];
+  if(data.code!=='Ok'||!route?.geometry?.coordinates?.length)return null;
+  const metrics=routeMetrics(route.duration,route.distance);
+  if(metrics.miles===null||metrics.minutes===null)return null;
+  return {...metrics,path:route.geometry,label:to.label||'',lat:to.lat,lon:to.lon};
+ });
 }
 async function routeTable(db,areas,stops) {
  const all=[...areas,...stops];
@@ -177,6 +252,40 @@ export async function generatePlan(env,lead) {
   if(comparisonCities.length>=2)break;
  }
  const tripGuide=await buildTripGuide(env.DB,{searchStart,work,search,places,comparisonCities,warnings});
+ const homePins=[];
+ for(const home of Array.isArray(data.move_plan_shortlist)?data.move_plan_shortlist:[]){
+  if(Number.isFinite(Number(home?.lat))&&Number.isFinite(Number(home?.lon))){
+   homePins.push({lat:Number(home.lat),lon:Number(home.lon),address:String(home.address||''),label:String(home.address||'')});
+   continue;
+  }
+  const address=String(home?.address||'').trim();
+  if(address.length<8)continue;
+  const geo=await locate(env.DB,address,localBounds(search||work),[search,work].filter(Boolean)).catch(()=>null);
+  if(geo)homePins.push({...geo,address,label:address});
+ }
+ const liveAnchors=[search,...homePins].filter(point=>Number.isFinite(Number(point?.lat)));
+ const routeFrom=homePins.find(point=>Number.isFinite(Number(point.lat)))||search;
+ for(const stop of tripGuide.destinations||[]){
+  if(stop.kind!=='place'||stop.unmatched)continue;
+  const chain=chainLabel(stop.input||stop.name||'');
+  if(!chain)continue;
+  const found=[];
+  for(const query of [...new Set([chainQuery(stop.input||stop.name,b.city),chainQuery(stop.input||stop.name,b.work)].filter(Boolean))]){
+   const hits=await locateMany(env.DB,query,localBounds(search||work),liveAnchors.length?liveAnchors:anchors).catch(()=>[]);
+   found.push(...(hits||[]));
+  }
+  if(Number.isFinite(Number(stop.lat)))found.push(stop);
+  const picked=chooseBranches(found,chain,liveAnchors.length?liveAnchors:anchors,tripGuide.commute?.path,3);
+  const branches=[];
+  for(const branch of picked){
+   const drive=await driveBetween(env.DB,routeFrom,branch).catch(()=>null);
+   if(!drive?.path?.coordinates?.length)continue;
+   branches.push({lat:branch.lat,lon:branch.lon,label:branch.label,miles:drive.miles,minutes:drive.minutes,path:drive.path});
+  }
+  if(!branches.length)continue;
+  stop.branches=branches;
+  Object.assign(stop,{lat:branches[0].lat,lon:branches[0].lon,label:branches[0].label,miles:branches[0].miles,minutes:branches[0].minutes});
+ }
  const baseline=areas.find(area=>area.group==='Your preferred city')||areas[0];
  for(const a of areas) {
   a.reason=areaFitReason(a,b,a===baseline?null:baseline);
@@ -196,7 +305,7 @@ export async function generatePlan(env,lead) {
   }
  }
  const named=displayName(b.first),town=undecided?'':displayPlace(b.city);
- const plan={alternatives,welcome:undecided?'Here’s a starting point based on your budget, drive, and the places you like to go.':'Here’s a starting point for your move to '+town+'. I’ve compared your home priorities with the work trip and regular stops you shared.',areas,work,places,tripGuide,warnings,generatedAt:new Date().toISOString(),routingNote:'Driving estimates use OpenStreetMap road data and exclude live traffic. City comparisons use approximate city centers. Check the route at your normal travel time.',aiStatus:'pending'};
+ const plan={alternatives,welcome:undecided?'Here’s a starting point based on your budget, drive, and the places you like to go.':'Here’s a starting point for your move to '+town+'. I’ve compared your home priorities with the work trip and regular stops you shared.',areas,work,places,homePins,tripGuide,warnings,generatedAt:new Date().toISOString(),routingNote:'Driving estimates use OpenStreetMap road data and exclude live traffic. City comparisons use approximate city centers. Check the route at your normal travel time.',aiStatus:'pending'};
  // The model writes short explanations only. Matching, prices, routes, and coordinates stay deterministic.
  try {
   const output=await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast',{
