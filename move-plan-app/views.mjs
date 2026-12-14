@@ -1,4 +1,4 @@
-import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED,cityUndecided,cardImageUrl} from './core.mjs';
+import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED,cityUndecided,cardImageUrl,priceBand,inPriceBand} from './core.mjs';
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeURL=url=>typeof url==='string'&&/^https:\/\//.test(url)?esc(url):GUIDE;
 const link=(url,label)=>`<a href="${safeURL(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
@@ -47,7 +47,8 @@ export function page(title,body,status=200){return new Response(`<!doctype html>
 .shortlist-edit-row{margin:1rem 0;padding:1rem;border:1px solid var(--line)}
 .talk-bar{display:none}
 @media(max-width:760px){.plan-hero{grid-template-columns:72px minmax(0,1fr);gap:14px}.plan-hero img{width:72px;height:72px}.map-stage #plan-map{height:300px}.talk-bar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--navy);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.talk-bar .button{width:100%;background:white;color:var(--navy);border-color:white}body:has(.talk-bar){padding-bottom:76px}}
-</style><script src="/app.js?v=20261214-listing-photos" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
+.map-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0;padding:0;list-style:none}.map-legend li{display:flex;align-items:center;gap:6px;font-size:14px}.map-legend i{width:12px;height:12px;border-radius:99px;display:inline-block}
+</style><script src="/app.js?v=20261214-buyer-fixes" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 function field([name,label,type,required=true],city){
  const places=name==='buyer_guide___everyday_places';
  const example='Starbucks, Home Depot, Harris Teeter, Publix';
@@ -88,30 +89,41 @@ function tripSummary(trip,work,maxCommute){
   ${trip.search&&work?link(directions(trip.search,work),'Open driving directions'):''}
  </div>`;
 }
+function branchLines(place){
+ const branches=(place.branches||[]).filter(branch=>Number.isFinite(branch?.miles)&&Number.isFinite(branch?.minutes));
+ if(branches.length<2)return '';
+ return `<ul>${branches.map(branch=>`<li>${esc(displayPlace(String(branch.label||'').split(',')[0]))} · ${esc(estimate(branch))}</li>`).join('')}</ul>`;
+}
 function tripDetails(trip){
  if(!trip)return '';
  const originLabel=trip.originKind==='search'?'Your search starting point':'Your workplace';
- const rows=(trip.destinations||[]).map(p=>{
-  const unpinned=p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat)));
-  const note=unpinned?UNPINNED:p.kind==='city'?'Approximate city center':p.label;
-  const mapLink=!unpinned&&trip.origin&&Number.isFinite(Number(p.lat))?link(directions(trip.origin,p),'Directions'):'—';
-  return `<tr><th scope="row">${esc(displayPlace(p.name))}<small>${esc(note)}</small></th><td>${unpinned?'—':estimate(p)}</td><td>${mapLink}</td></tr>`;
+ const rows=(trip.destinations||[]).filter(p=>!(p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat))))).map(p=>{
+  const note=p.kind==='city'?'Approximate city center':p.label;
+  const mapLink=trip.origin&&Number.isFinite(Number(p.lat))?link(directions(trip.origin,p),'Directions'):'—';
+  const drive=branchLines(p)||estimate(p);
+  return `<tr><th scope="row">${esc(displayPlace(p.name))}<small>${esc(note)}</small></th><td>${drive}</td><td>${mapLink}</td></tr>`;
  }).join('');
  return `<h3>Driving distances from ${originLabel.toLowerCase()}</h3><p class="note">${esc(trip.origin?.label||'Awaiting location match')}</p>
  ${rows?`<div class="table-wrap"><table class="travel-distances"><thead><tr><th scope="col">Destination</th><th scope="col">Drive estimate</th><th scope="col">Map link</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>No comparison trips available yet.</p>'}`;
 }
+function placeChipNote(place){
+ const branches=(place.branches||[]).filter(branch=>Number.isFinite(branch?.minutes));
+ if(branches.length>1)return `${branches.length} nearby · closest ${estimate(branches[0])}`;
+ return estimate(place);
+}
 function mapOverview(plan,city,trip=plan.tripGuide){
  const option=(id,label,description='',active=false)=>`<button type="button" data-map-focus="${esc(id)}" aria-pressed="${active}"><strong>${esc(label)}</strong>${description?`<small>${esc(description)}</small>`:''}</button>`;
  const homes=plan.areas||[];
- const stops=(trip?.destinations||[]).map((p,i)=>option('destination-'+i,displayPlace(p.name),p.unmatched?UNPINNED:estimate(p))).join('');
+ const stops=(trip?.destinations||[]).map((p,i)=>(p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat))))?'':option('destination-'+i,displayPlace(p.name),placeChipNote(p))).join('');
  return `<div class="map-toolbar" role="toolbar" aria-label="Choose what to show on the map">
- ${trip?.commute?option('commute','Drive to work',estimate(trip.commute),true):''}
- ${option('all','Show all locations','Overview',!trip?.commute)}
+ ${option('all','Show all locations','Homes, work, and places',true)}
+ ${trip?.commute?option('commute','Drive to work',estimate(trip.commute)):''}
  ${plan.work?option('work','Workplace',plan.work.input||plan.work.label):''}
  ${trip?.search?option('search','Search area',city):''}
  ${stops}
  ${homes.map(h=>option('home-'+h.id,`${h.label||''} ${h.title||h.address}`.trim(),estimate(h.workRoute))).join('')}
  </div>
+ <ul class="map-legend" aria-label="Map legend"><li><i style="background:#1f4b99"></i> Home</li><li><i style="background:#102341"></i> Workplace</li><li><i style="background:#713d8f"></i> Place you named</li><li><i style="background:#075b6e"></i> Search area</li></ul>
  <div class="map-stage"><div id="plan-map" role="region" aria-label="Interactive driving map"></div><p id="map-status" class="note" role="status">Loading street map…</p></div>`;
 }
 function listingActions(home,work,propertySite){
@@ -154,12 +166,17 @@ function referenceBudget(area,b){
  if(area.price<=b.budget)return `${facts}. That is ${money(b.budget-area.price)} under your ${money(b.budget)} budget. One home’s price, not a town-wide average.`;
  return `${facts}. This reference home is above your ${money(b.budget)} budget, so Toby would treat it as a stretch.`;
 }
+function matchingHomes(homes,budget){
+ return (homes||[]).filter(home=>inPriceBand(home.price,budget));
+}
 function costSection(areas,homes,b){
+ const band=priceBand(b.budget);
  const areaPrices=areas.map(a=>a.price).filter(n=>n>0);
  const homePrices=homes.map(h=>h.price).filter(n=>n>0);
- if(!areaPrices.length&&!homePrices.length)return '';
+ if(!band&&!areaPrices.length&&!homePrices.length)return '';
  const lines=[];
  lines.push(`<li>Your budget: ${esc(budgetDescription(b))}.</li>`);
+ if(band)lines.push(`<li>Homes on this page are chosen from ${money(band.min)} to ${money(band.max)}. That starts $50,000 under your maximum and goes to about 4.5% over it.</li>`);
  const span=prices=>`${money(Math.min(...prices))}${Math.max(...prices)===Math.min(...prices)?'':' – '+money(Math.max(...prices))}`;
  if(areaPrices.length)lines.push(`<li>Reference homes on file: ${span(areaPrices)}.</li>`);
  if(homePrices.length)lines.push(`<li>Homes selected for you: ${span(homePrices)}.</li>`);
@@ -167,7 +184,7 @@ function costSection(areas,homes,b){
 }
 
 export function shortlistPage(lead){
- const data=JSON.parse(lead.data),b=buyer(data),properties=data.move_plan_shortlist||[];
+ const data=JSON.parse(lead.data),b=buyer(data),properties=matchingHomes(data.move_plan_shortlist||[],b.budget);
  const plan=lead.plan?JSON.parse(lead.plan):null;
  const name=displayName(b.first),town=cityUndecided(b.city)?'Still choosing an area':displayPlace(b.city);
  const cards=propertyCards(properties,plan?.work,data.move_plan_property_site);
@@ -182,7 +199,9 @@ export function planPage(lead,city){
  const name=displayName(b.first),undecided=cityUndecided(b.city),town=undecided?'Still choosing an area':displayPlace(b.city);
  const shown=(p.areas||[]).slice(0,undecided?4:3);
  const extra=(p.areas||[]).length-shown.length;
- const homes=data.move_plan_shortlist||[];
+ const savedHomes=data.move_plan_shortlist||[];
+ const homes=matchingHomes(savedHomes,b.budget);
+ const band=priceBand(b.budget);
  const trip=relevantTrip(withNamedStops(p.tripGuide,data.buyer_guide___everyday_places),b.city,p.areas||[]);
  const welcome=openingLine(p.welcome);
  const talk=askToby('My Move Plan · '+name,'Hi Toby, I would like to talk through my Move Plan.\nA good time to reach me is:\n');
@@ -203,24 +222,35 @@ export function planPage(lead,city){
   return `<article class="fit-card"><span class="pill">${esc(a.label||'')} · ${esc(a.group||displayPlace(a.city||''))}</span><h3>${esc(a.title||a.address)}</h3><ul>${facts.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p class="note">${esc(a.address||'')}</p><div class="actions">${p.work?link(directions(a,p.work),'Check the work drive'):''}<a class="button secondary" href="${askToby('Area on my Move Plan: '+(a.title||a.city||''),'Hi Toby, I would like to talk about '+ (a.title||a.address||'this area') +'.\n')}">Ask Toby about this area</a></div></article>`;
  }).join('');
  const pin=point=>point?{lat:point.lat,lon:point.lon,label:point.label,name:point.name,kind:point.kind,input:point.input,miles:point.miles,minutes:point.minutes,approximate:point.approximate}:null;
+ const locatedHomes=homes.map((home,index)=>{
+  const saved=Number.isFinite(Number(home.lat))?home:(p.homePins||[]).find(item=>item.address===home.address);
+  if(!saved||!Number.isFinite(Number(saved.lat))||!Number.isFinite(Number(saved.lon)))return null;
+  return {id:'s'+index,lat:Number(saved.lat),lon:Number(saved.lon),label:String(home.address||'').split(',')[0],address:home.address};
+ }).filter(Boolean);
  const payload=JSON.stringify({
   areas:shown.map(a=>({id:a.id,lat:a.lat,lon:a.lon,label:a.label,title:a.title,address:a.address,path:a.path})),
+  homes:locatedHomes,
   work:pin(p.work),
-  places:(p.places||[]).map(pin),
+  places:(p.places||[]).filter(item=>!item?.unmatched&&Number.isFinite(Number(item?.lat))).map(pin),
   alternatives:(p.alternatives||[]).map(pin),
-  trip:trip?{...trip,origin:pin(trip.origin),search:pin(trip.search),destinations:(trip.destinations||[]).map(pin),commute:trip.commute?{miles:trip.commute.miles,minutes:trip.commute.minutes,path:trip.commute.path}:null}:null
+  trip:trip?{...trip,origin:pin(trip.origin),search:pin(trip.search),destinations:(trip.destinations||[]).filter(item=>!item.unmatched&&Number.isFinite(Number(item.lat))).map(item=>{
+   const row=pin(item)||{};
+   row.unmatched=!!item.unmatched;
+   row.branches=(item.branches||[]).filter(branch=>Number.isFinite(Number(branch?.lat))).map(branch=>({lat:Number(branch.lat),lon:Number(branch.lon),label:branch.label,miles:branch.miles,minutes:branch.minutes,path:branch.path}));
+   return row;
+  }),commute:trip.commute?{miles:trip.commute.miles,minutes:trip.commute.minutes,path:trip.commute.path}:null}:null
  }).replace(/</g,'\\u003c');
  const homeCards=propertyCards(homes,p.work,data.move_plan_property_site);
  const pre=b.preapproval==='Not yet'?`<li><strong>Financing.</strong> ${b.lender.startsWith('Yes')?'You asked for a lender introduction. Toby will follow up before you make an offer.':'If you want a lender introduction, ask Toby before you make an offer.'}</li>`:'';
  return page(`${name}’s Move Plan`,`<section class="plan-hero"><img src="https://triadhomesandliving.com/assets/toby-headshot-480.webp" alt="Toby Russell, REALTOR®"><div><p class="eyebrow">YOUR PERSONALIZED MOVE PLAN</p><h1>Hi ${esc(name)}.</h1><p class="criteria">${esc(town)} · ${esc(budgetDescription(b))} · ${esc(bedroomDescription(b))} · ${esc(b.home)} · ${esc(b.yard)} · Work trip up to ${b.commute} minutes</p>${welcome?`<p class="welcome">${esc(welcome)}</p>`:''}<div class="actions"><a class="button" href="${talk}">Talk to Toby</a>${homes.length?`<a class="button secondary" href="/homes/${esc(lead.id)}">Open your property shortlist</a>`:''}</div></div></section>${lead.status==='DRAFT'?'<p class="warnings">DRAFT · Visible to Toby for review. The buyer’s link opens only after approval.</p>':''}
 <section id="areas"><h2>Best-fit areas</h2>${areaLede?`<p>${esc(areaLede)}</p>`:''}${areaCards?`<div class="fit-grid">${areaCards}</div>${extra?`<p class="note">Toby has ${extra} more area${extra===1?'':'s'} in your file. Ask him about ${extra===1?'it':'them'}.</p>`:''}`:`<div class="fit-card"><p>No reference home on file matched your budget, bedrooms, yard, and drive time yet. Toby checks these before they show up here. Nothing on this page is a guess at town-wide prices.</p></div>`}</section>
-<section id="homes"><h2>Homes that match now</h2>${homeCards?`<div class="property-list">${homeCards}</div><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:`<div class="fit-card"><p>Toby hasn’t added homes to your shortlist yet. When he approves specific listings, they show up here and on your homes page.</p><p><a class="button" href="${talk}">Ask Toby what is available</a></p></div>`}</section>
-<section class="panel" id="drives"><h2>Daily drives</h2><p class="fine-print">Drive times are typical road estimates, without live traffic. Pins for a whole town use the town center.</p>${tripSummary(trip,p.work,b.commute)}${mapOverview({...p,areas:shown},town,trip)}${tripDetails(trip)}<noscript><p>Use the directions links in the table.</p></noscript><details><summary>Check the matched addresses</summary><ul>${[p.work,...(trip.destinations||[]).filter(a=>a.kind==='place')].filter(Boolean).map(a=>a.unmatched?`<li>${esc(displayPlace(a.input||a.name))} — ${esc(UNPINNED)}</li>`:`<li>${esc(displayPlace(a.input||a.label))} — ${a.label?link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.label),displayPlace(a.label)):'No map match yet'}${a.approximate?' · Broad match, confirm the exact entrance':''}</li>`).join('')}</ul></details></section>
 ${costSection(shown,homes,b)}
+<section id="homes"><h2>Homes that match now</h2>${band?`<p>These are homes in the ${money(band.min)} to ${money(band.max)} range for your ${money(b.budget)} budget.</p>`:''}${homeCards?`<div class="property-list">${homeCards}</div><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:savedHomes.length?`<div class="fit-card"><p>None of the saved homes are in ${band?`the ${money(band.min)} to ${money(band.max)} range`: 'the range for this budget'} yet.</p><p><a class="button" href="${talk}">Ask Toby what is available</a></p></div>`:`<div class="fit-card"><p>Toby hasn’t added homes to your shortlist yet. When he approves specific listings, they show up here and on your homes page.</p><p><a class="button" href="${talk}">Ask Toby what is available</a></p></div>`}</section>
+<section class="panel" id="drives"><h2>Daily drives</h2><p class="fine-print">Drive times are typical road estimates, without live traffic. The map opens on your homes, workplace, and the places you named. Choose a place to see a few nearby locations and the drive from a home or the search area. Pins for a whole town use the town center.</p>${tripSummary(trip,p.work,b.commute)}${mapOverview({...p,areas:shown},town,trip)}${tripDetails(trip)}<noscript><p>Use the directions links in the table.</p></noscript><details><summary>Check the matched addresses</summary><ul>${[p.work,...(trip.destinations||[]).filter(a=>a.kind==='place'&&!a.unmatched&&Number.isFinite(Number(a.lat)))].filter(Boolean).map(a=>`<li>${esc(displayPlace(a.input||a.label))} — ${a.label?link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.label),displayPlace(a.label)):''}${a.approximate?' · Broad match, confirm the exact entrance':''}${(a.branches||[]).length>1?` · ${(a.branches||[]).length} nearby locations`:''}</li>`).join('')}</ul></details></section>
 ${resourceBlock}
 <section class="panel" id="next"><h2>Your next steps</h2><ol class="steps"><li><strong>Today.</strong> Read the areas, homes, and drive times on this page.</li><li><strong>When you are ready.</strong> ${shown.length?'Tell Toby which of these areas fit.':'Tell Toby if the budget, bedrooms, yard, or drive time should change.'}</li>${pre}<li><strong>Then.</strong> He will send homes from his own search and walk you through the next step in North Carolina.</li></ol><div class="actions"><a class="button" href="${talk}">Talk to Toby</a>${call}</div></section>
 <div class="talk-bar"><a class="button" href="${talk}">Talk to Toby</a></div>
-<script type="application/json" id="map-data">${payload}</script><link href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet"><script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="/map.js?v=20261212-journey-map" defer></script>`);
+<script type="application/json" id="map-data">${payload}</script><link href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet"><script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="/map.js?v=20261214-buyer-fixes" defer></script>`);
 }
 
 export function reviewSummary(lead){
@@ -235,9 +265,12 @@ export function reviewSummary(lead){
  const answerRows=answers.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value||'Not provided')}</dd></div>`).join('');
  const reviewedTrip=plan?.tripGuide?withNamedStops(plan.tripGuide,data.buyer_guide___everyday_places):null;
  const unpinned=(reviewedTrip?.destinations||[]).filter(d=>d.unmatched);
+ const band=priceBand(b.budget);
+ const outsideBand=band?(data.move_plan_shortlist||[]).filter(home=>Number(home?.price)>0&&!inPriceBand(home.price,b.budget)):[];
+ const bandHtml=outsideBand.length?`<div class="warnings"><strong>Homes outside the search range</strong><p>The buyer page shows homes from ${money(band.min)} to ${money(band.max)}. These are saved but not shown as matches: ${outsideBand.map(home=>`${esc(home.address)} (${money(home.price)})`).join('; ')}.</p></div>`:'';
  const unpinnedHtml=unpinned.length?`<div class="warnings"><strong>Stops to correct before approval</strong>${unpinned.map(d=>`<p>${esc(displayPlace(d.name||d.input))}: ${esc(UNPINNED)}</p><label>Correct match for ${esc(displayPlace(d.name||d.input))}<input data-place-fix="${esc(d.input||d.name)}" placeholder="Street, store, and city"></label>`).join('')}<p class="note">Save the corrected address, then regenerate the plan so the drive times update.</p></div>`:'';
  const needs=[['Preferred city',b.city],['Search starting point',data[SEARCH_START]||'Workplace for distance comparisons'],['Budget',budgetDescription(b)],['Home needs',bedroomDescription(b)+' · '+b.home],['Yard',b.yard],['Workplace',b.work],['Maximum commute',b.commute+' minutes one way'],['Regular places',data.buyer_guide___everyday_places],['Main priority',b.priority]];
- return `<section class="review-summary" aria-label="Client answers and saved Move Plan"><div class="actions"><a class="button" href="/move-plan/${esc(lead.id)}" target="_blank" rel="noopener">Open full buyer page and map ↗</a></div><p class="note">This is the current saved plan. Delivery status is shown separately. Changes made after delivery create a new draft for approval.</p><h3>What this client asked for</h3><dl class="review-needs">${needs.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><h3>Their personalized Move Plan</h3>${plan?`<p>${esc(plan.welcome||'Welcome needs review.')}</p><p class="note">Prepared ${esc(plan.generatedAt?new Date(plan.generatedAt).toLocaleString('en-US',{timeZone:'America/New_York'}):'date unavailable')} · ${esc(plan.routingNote||'Check route estimates before approval.')}</p>${unpinnedHtml}${reviewedTrip?`<h3>Commute and driving distances</h3>${tripSummary(reviewedTrip,plan.work,b.commute)}${tripDetails(reviewedTrip)}`:''}<p><strong>Ranking priority:</strong> ${esc(b.priority)}. The locations below are shown in the saved plan order.</p><div class="review-locations">${areas.map(a=>`<article class="panel"><p class="eyebrow">${esc(a.label)} · ${esc(a.group)}</p><h4>${esc(a.title)} · ${esc(a.city)}</h4><p><strong>Why this fits:</strong> ${esc(a.note||'Needs review.')}</p><div class="table-wrap"><table><thead><tr><th>Client’s answer</th><th>This reference home</th></tr></thead><tbody><tr><td>${budgetDescription(b)}</td><td>${money(a.price)}</td></tr><tr><td>${bedroomDescription(b)}</td><td>${esc(a.beds)} bedrooms · ${esc(a.sqft)} sq. ft.</td></tr><tr><td>${esc(b.home)}</td><td>${esc(a.homeType)}${a.homeType==='Single-family home'&&!b.home.startsWith('Open')?' · Construction status needs checking':''}</td></tr><tr><td>${esc(b.yard)}</td><td>${esc(a.acres)} acres</td></tr><tr><td>Work drive up to ${b.commute} minutes</td><td>${a.workRoute?esc(a.workRoute.minutes)+' min · '+esc(a.workRoute.miles)+' miles':'Not calculated'}</td></tr></tbody></table></div><p>${link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.address),a.address)}</p>${(a.stops||[]).length?`<p><strong>Their regular stops from here:</strong></p><ul>${a.stops.map(t=>`<li>${esc(t.label)} · ${t.minutes===null?'Route needs checking':esc(t.minutes)+' min'}</li>`).join('')}</ul>`:''}<p>${link(a.source,'View supporting listing')} · Source checked ${esc(a.checkedAt)}</p></article>`).join('')}</div>${!areas.length?'<p class="warnings">There are no matching reference homes in this draft. Review the buyer’s commute and location comparisons above.</p>':''}`:'<p>The plan has not been generated yet. The questionnaire answers are saved below.</p>'}<details open class="review-answers"><summary>All questionnaire answers</summary><dl class="review-needs">${answerRows}</dl></details><h3>Personal note accompanying the plan</h3><p>${esc(lead.note||'No custom note saved. The standard introduction is used.')}</p></section>`;
+ return `<section class="review-summary" aria-label="Client answers and saved Move Plan"><div class="actions"><a class="button" href="/move-plan/${esc(lead.id)}" target="_blank" rel="noopener">Open full buyer page and map ↗</a></div><p class="note">This is the current saved plan. Delivery status is shown separately. Changes made after delivery create a new draft for approval.</p><h3>What this client asked for</h3><dl class="review-needs">${needs.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><h3>Their personalized Move Plan</h3>${plan?`<p>${esc(plan.welcome||'Welcome needs review.')}</p><p class="note">Prepared ${esc(plan.generatedAt?new Date(plan.generatedAt).toLocaleString('en-US',{timeZone:'America/New_York'}):'date unavailable')} · ${esc(plan.routingNote||'Check route estimates before approval.')}</p>${unpinnedHtml}${bandHtml}${reviewedTrip?`<h3>Commute and driving distances</h3>${tripSummary(reviewedTrip,plan.work,b.commute)}${tripDetails(reviewedTrip)}`:''}<p><strong>Ranking priority:</strong> ${esc(b.priority)}. The locations below are shown in the saved plan order.</p><div class="review-locations">${areas.map(a=>`<article class="panel"><p class="eyebrow">${esc(a.label)} · ${esc(a.group)}</p><h4>${esc(a.title)} · ${esc(a.city)}</h4><p><strong>Why this fits:</strong> ${esc(a.note||'Needs review.')}</p><div class="table-wrap"><table><thead><tr><th>Client’s answer</th><th>This reference home</th></tr></thead><tbody><tr><td>${budgetDescription(b)}</td><td>${money(a.price)}</td></tr><tr><td>${bedroomDescription(b)}</td><td>${esc(a.beds)} bedrooms · ${esc(a.sqft)} sq. ft.</td></tr><tr><td>${esc(b.home)}</td><td>${esc(a.homeType)}${a.homeType==='Single-family home'&&!b.home.startsWith('Open')?' · Construction status needs checking':''}</td></tr><tr><td>${esc(b.yard)}</td><td>${esc(a.acres)} acres</td></tr><tr><td>Work drive up to ${b.commute} minutes</td><td>${a.workRoute?esc(a.workRoute.minutes)+' min · '+esc(a.workRoute.miles)+' miles':'Not calculated'}</td></tr></tbody></table></div><p>${link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.address),a.address)}</p>${(a.stops||[]).length?`<p><strong>Their regular stops from here:</strong></p><ul>${a.stops.map(t=>`<li>${esc(t.label)} · ${t.minutes===null?'Route needs checking':esc(t.minutes)+' min'}</li>`).join('')}</ul>`:''}<p>${link(a.source,'View supporting listing')} · Source checked ${esc(a.checkedAt)}</p></article>`).join('')}</div>${!areas.length?'<p class="warnings">There are no matching reference homes in this draft. Review the buyer’s commute and location comparisons above.</p>':''}`:'<p>The plan has not been generated yet. The questionnaire answers are saved below.</p>'}<details open class="review-answers"><summary>All questionnaire answers</summary><dl class="review-needs">${answerRows}</dl></details><h3>Personal note accompanying the plan</h3><p>${esc(lead.note||'No custom note saved. The standard introduction is used.')}</p></section>`;
 }
 export function adminPage(){return page('Move Plan review dashboard',`<p class="eyebrow">TOBY’S REVIEW DESK</p><h1>Your Move Plans</h1><p>Choose a client to see their questionnaire answers, recommended locations, and the full buyer page with its map. Review drafts here before approving delivery.</p><div class="tabs"><button data-tab="requests">Clients &amp; Move Plans</button><button data-tab="areas">Areas</button><button data-tab="cities">Town resources</button><button data-tab="deliveries">Delivery status</button><button id="logout" class="secondary">Sign out</button></div><p id="message" role="status"></p><section id="admin-content" class="panel" aria-live="polite">Loading your dashboard…</section>`);}
 export const clientScript=String.raw`
@@ -336,7 +369,7 @@ async function openLead(id){
  if(lead.plan?.warnings?.length)button('Mark listed checks reviewed',async()=>{const o=JSON.parse(editor.value);o.warnings=[];editor.value=JSON.stringify(o,null,2);message('Checks marked reviewed in this editor. Save the draft to record your review. Missing locations or evidence still prevent approval.');},edit);
  const shortlist=node('details',undefined,edit);
  node('summary','Property shortlist',shortlist);
- node('p','Add the homes you want to show on the buyer’s plan and shortlist. A listing link on your site fills the photo automatically. Links on other listing sites are stored for you and are not shown to the buyer.',shortlist).className='note';
+ node('p','Add the homes you want to show on the buyer’s plan and shortlist. A listing link on your site fills the photo. If that link is blank, the plan looks the address up on your listing search. Homes well under or over the buyer’s budget are kept here and left off the buyer page. Links on other listing sites are stored for you and are not shown to the buyer.',shortlist).className='note';
  const siteLabel=node('label','Buyer-facing property site (optional)',shortlist),site=node('input',undefined,siteLabel);
  site.type='url';site.placeholder='https://triadhomesandliving.com/search/';site.value=lead.data.move_plan_property_site||'';
  node('p','Leave this blank to send buyers to triadhomesandliving.com. A link on your own site can be opened. A portal link cannot.',shortlist).className='note';
@@ -371,41 +404,68 @@ export const mapScript=String.raw`
  const colors=['#956918','#bf4b30','#187353','#315f9b'];
  const points=[];
  const routes=[];
- function pin(id,location,label,color,name){
-  if(location&&Number.isFinite(location.lat)&&Number.isFinite(location.lon))points.push({id,coords:[location.lon,location.lat],label,color,name});
+ function pin(id,location,label,color,name,role){
+  if(location&&Number.isFinite(Number(location.lat))&&Number.isFinite(Number(location.lon)))points.push({id,coords:[Number(location.lon),Number(location.lat)],label:String(label||''),color,name:String(name||label||''),role});
  }
  function addRoute(id,path,color,main=false){
   if(path?.coordinates?.length)routes.push({id,path,color,main});
  }
- pin('work',d.work,'Work','#102341','Workplace · '+d.work?.label);
+ pin('work',d.work,'Work','#102341','Workplace · '+(d.work?.label||''),'work');
  if(d.trip){
-  pin('search',d.trip.search,'Search area','#075b6e','Search area · '+d.trip.search?.label);
+  pin('search',d.trip.search,'Search area','#075b6e','Search area · '+(d.trip.search?.label||''),'search');
   addRoute('commute',d.trip.commute?.path,'#2357b5',true);
-  d.trip.destinations.forEach((p,i)=>pin('destination-'+i,p,p.name,p.kind==='city'?'#38684c':'#713d8f',p.name+' · '+p.label));
+  (d.trip.destinations||[]).forEach((p,i)=>{
+   if(p.unmatched||!Number.isFinite(Number(p.lat)))return;
+   const role=p.kind==='city'?'city':'place';
+   pin('destination-'+i,p,p.name,role==='city'?'#38684c':'#713d8f',p.name+' · '+(p.label||''),role);
+   (p.branches||[]).forEach((b,j)=>{
+    const drive=Number.isFinite(Number(b.miles))&&Number.isFinite(Number(b.minutes))?Number(b.miles).toFixed(1)+' mi · '+b.minutes+' min':'';
+    pin('branch-'+i+'-'+j,b,p.name,'#713d8f',[p.name,b.label,drive].filter(Boolean).join(' · '),'branch');
+    addRoute('branch-'+i+'-'+j,b.path,'#713d8f');
+   });
+  });
  }else{
-  d.places.forEach((p,i)=>pin('destination-'+i,p,p.input,'#713d8f',p.input+' · '+p.label));
-  d.alternatives.forEach((p,i)=>pin('alternative-'+i,p,p.category||'Nearby stop','#38684c',p.label));
+  (d.places||[]).forEach((p,i)=>pin('destination-'+i,p,p.input,'#713d8f',p.input+' · '+p.label,'place'));
+  (d.alternatives||[]).forEach((p,i)=>pin('alternative-'+i,p,p.category||'Nearby stop','#38684c',p.label,'place'));
  }
+ (d.homes||[]).forEach(h=>pin(h.id,h,h.label,'#1f4b99',h.address||h.label,'home'));
  d.areas.forEach((a,i)=>{
   const color=colors[i%colors.length];
-  pin('home-'+a.id,a,a.label,color,a.title+' · '+a.address);
+  pin('home-'+a.id,a,a.label,color,a.title+' · '+a.address,'area');
   addRoute('home-'+a.id,a.path,color);
  });
  const buttons=[...document.querySelectorAll('[data-map-focus]')];
+ function selection(id){
+  const homeIds=points.filter(p=>p.role==='home').map(p=>p.id);
+  const placeIds=points.filter(p=>p.role==='place').map(p=>p.id);
+  const known=key=>points.some(p=>p.id===key);
+  if(id==='all')return {ids:['work','search',...homeIds,...placeIds].filter(known),routes:[]};
+  if(id==='commute')return {ids:['work','search'].filter(known),routes:['commute']};
+  if(id==='work'||id==='search')return {ids:[id,...homeIds].filter(known),routes:[]};
+  if(String(id).startsWith('destination-')){
+   const branches=points.filter(p=>p.id.startsWith('branch-'+id.slice('destination-'.length)+'-')).map(p=>p.id);
+   return {ids:[...homeIds,'search',...(branches.length?branches:[id])].filter(known),routes:branches};
+  }
+  if(String(id).startsWith('home-'))return {ids:['work',id].filter(known),routes:[id]};
+  if(String(id).startsWith('short-'))return {ids:[id,'work','search'].filter(known),routes:[]};
+  return {ids:[id].filter(known),routes:[]};
+ }
  function focus(render){
   const select=id=>{
    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mapFocus===id)));
-   const route=routes.find(r=>r.id===id);
-   const point=points.find(p=>p.id===id);
-   const context=id==='commute'?['work','search']:route?['work',id]:point?[id]:points.map(p=>p.id);
-   const coords=route?.path.coordinates||points.filter(p=>context.includes(p.id)).map(p=>p.coords);
-   render(id,coords,context);
-   status.textContent=route?'Showing the selected road route.':point?point.name:'Showing all mapped locations. Choose a location to zoom in.';
+   const chosen=selection(id);
+   const coords=points.filter(p=>chosen.ids.includes(p.id)).map(p=>p.coords);
+   routes.filter(r=>chosen.routes.includes(r.id)).forEach(r=>r.path.coordinates.forEach(pair=>coords.push(pair)));
+   render(id,coords,chosen.ids,chosen.routes);
+   if(String(id).startsWith('destination-')&&chosen.routes.length)status.textContent=points.filter(p=>chosen.ids.includes(p.id)&&p.role==='branch').map(p=>p.name).join('   ')||'Showing nearby locations and the drive.';
+   else if(id==='all')status.textContent='Homes, work, and the places you named.';
+   else if(chosen.routes.length)status.textContent='Showing the selected road route.';
+   else status.textContent=points.find(p=>p.id===id)?.name||'Showing the selected locations.';
   };
   buttons.forEach(b=>b.addEventListener('click',()=>select(b.dataset.mapFocus)));
   select(buttons.find(b=>b.getAttribute('aria-pressed')==='true')?.dataset.mapFocus||'all');
  }
- const opacity=(route,id)=>id===route.id?1:0;
+ const opacity=(route,routeIds)=>routeIds.includes(route.id)?1:0;
  function marker(p){
   const el=document.createElement('button');
   el.type='button';
@@ -434,11 +494,11 @@ export const mapScript=String.raw`
     map.addLayer({id:id+'-edge',type:'line',source:id,layout,paint:{'line-color':'#fff','line-width':r.main?10:7}});
     map.addLayer({id,type:'line',source:id,layout,paint:{'line-color':r.color,'line-width':r.main?7:4}});
    }
-   focus((id,coordinates,visible)=>{
+   focus((id,coordinates,visible,routeIds)=>{
     for(const [p,el] of markers)el.hidden=!visible.includes(p.id);
     for(const r of routes){
-     map.setPaintProperty('route-'+r.id,'line-opacity',opacity(r,id));
-     map.setPaintProperty('route-'+r.id+'-edge','line-opacity',opacity(r,id));
+     map.setPaintProperty('route-'+r.id,'line-opacity',opacity(r,routeIds));
+     map.setPaintProperty('route-'+r.id+'-edge','line-opacity',opacity(r,routeIds));
     }
     if(coordinates.length){
      const bounds=new maplibregl.LngLatBounds();coordinates.forEach(p=>bounds.extend(p));
@@ -471,11 +531,11 @@ export const mapScript=String.raw`
     const line=L.geoJSON(r.path,{style:{color:r.color,weight:r.main?7:4}}).addTo(map);
     return [r,edge,line];
    });
-   focus((id,coordinates,visible)=>{
+   focus((id,coordinates,visible,routeIds)=>{
     for(const [p,layer] of markers){
      if(visible.includes(p.id))layer.addTo(map);else layer.remove();
     }
-    lines.forEach(([r,edge,line])=>{edge.setStyle({opacity:opacity(r,id)});line.setStyle({opacity:opacity(r,id)});});
+    lines.forEach(([r,edge,line])=>{edge.setStyle({opacity:opacity(r,routeIds)});line.setStyle({opacity:opacity(r,routeIds)});});
     if(coordinates.length)map.fitBounds(coordinates.map(latlng),{padding:[45,45],maxZoom:14});
    });
   }catch{status.textContent='Map unavailable. Use the driving directions below.';}

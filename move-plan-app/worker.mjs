@@ -1,4 +1,4 @@
-import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist,displayName,isListingPortal,isOwnListingPage,isListingImage,listingPhoto,extractListingPhoto} from './core.mjs';
+import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist,displayName,isListingPortal,isOwnListingPage,isListingImage,listingPhoto,extractListingPhoto,photoFromListingHtml,mlsPhotoUrl,mlsIdFromUrl,streetParts} from './core.mjs';
 import {generatePlan,locate,localBounds} from './engine.mjs';
 import {page,formPage,thanksPage,authPage,planPage,adminPage,reviewSummary,clientScript,mapScript,shortlistPage} from './views.mjs';
 const now=()=>Date.now();
@@ -228,22 +228,65 @@ async function adminAPI(request,env,ctx,path){
  throw new HttpError(404,'Unknown action.');
 }
 const PAGE_UA='Mozilla/5.0 (compatible; TobyRussellMovePlans/1.0; +https://triadhomesandliving.com/)';
+async function confirmListingImage(url){
+ if(!isListingImage(url))return '';
+ try{
+  const res=await fetch(url,{headers:{'User-Agent':PAGE_UA,'Accept':'image/*'},redirect:'follow',signal:AbortSignal.timeout(8000)});
+  const type=res.headers.get('content-type')||'';
+  if(res.body?.cancel)await res.body.cancel();
+  if(!res.ok||!type.startsWith('image/')||!isListingImage(res.url||url))return '';
+  return res.url&&isListingImage(res.url)?res.url:url;
+ }catch{return '';}
+}
 export async function findListingPhoto(db,pageUrl){
  if(!isOwnListingPage(pageUrl))return '';
  const key='listing-photo:'+String(pageUrl).slice(0,500);
  const hit=await db.prepare('SELECT data FROM geo_cache WHERE key=? AND expires_at>?').bind(key,Date.now()).first();
  if(hit)return JSON.parse(hit.data)||'';
  let photo='';
+ let challenged=false;
  try{
   const res=await fetch(pageUrl,{headers:{'User-Agent':PAGE_UA,'Accept':'text/html'},redirect:'follow',signal:AbortSignal.timeout(8000)});
   const finalUrl=res.url||pageUrl;
+  const mls=mlsIdFromUrl(finalUrl)||mlsIdFromUrl(pageUrl);
   if(res.ok&&(isOwnListingPage(finalUrl)||isOwnListingPage(pageUrl))){
    const type=res.headers.get('content-type')||'';
    if(type.startsWith('image/')&&isListingImage(finalUrl))photo=finalUrl;
-   else photo=extractListingPhoto((await res.text()).slice(0,1500000),finalUrl);
+   else{
+    const html=(await res.text()).slice(0,1500000);
+    challenged=/Just a moment|cf-mitigated/i.test(html)&&!/og:image/i.test(html);
+    photo=challenged?'':extractListingPhoto(html,finalUrl);
+   }
+  }
+  if(!photo&&mls)photo=await confirmListingImage(mlsPhotoUrl(mls));
+ }catch{photo='';}
+ await db.prepare('INSERT INTO geo_cache(key,data,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data,expires_at=excluded.expires_at').bind(key,JSON.stringify(photo),Date.now()+(photo?7*86400000:challenged?3600000:6*3600000)).run();
+ return photo;
+}
+export async function findPhotoByAddress(db,address){
+ const clean=String(address||'').replace(/\s+/g,' ').trim();
+ const {num,name}=streetParts(clean);
+ if(!num||!name)return '';
+ const key='listing-by-address:'+clean.toLowerCase().slice(0,180);
+ const hit=await db.prepare('SELECT data FROM geo_cache WHERE key=? AND expires_at>?').bind(key,Date.now()).first();
+ if(hit)return JSON.parse(hit.data)||'';
+ let photo='';
+ let challenged=false;
+ try{
+  const url=new URL('https://tobyrussell.northgroupre.com/index.php');
+  url.searchParams.set('advanced','1');
+  url.searchParams.set('keywords',clean);
+  url.searchParams.set('rtype','grid');
+  const res=await fetch(url,{headers:{'User-Agent':PAGE_UA,'Accept':'text/html'},redirect:'follow',signal:AbortSignal.timeout(8000)});
+  const html=(await res.text()).slice(0,1500000);
+  const finalUrl=res.url||url.href;
+  challenged=/Just a moment|cf-mitigated/i.test(html)&&!/og:image/i.test(html);
+  if(res.ok&&!challenged&&(isOwnListingPage(finalUrl)||isOwnListingPage(url.href))){
+   photo=photoFromListingHtml(html,finalUrl,clean);
+   if(photo&&!listingPhoto(photo))photo=await confirmListingImage(photo)||'';
   }
  }catch{photo='';}
- await db.prepare('INSERT INTO geo_cache(key,data,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data,expires_at=excluded.expires_at').bind(key,JSON.stringify(photo),Date.now()+(photo?7*86400000:6*3600000)).run();
+ await db.prepare('INSERT INTO geo_cache(key,data,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data,expires_at=excluded.expires_at').bind(key,JSON.stringify(photo),Date.now()+(photo?7*86400000:challenged?3600000:6*3600000)).run();
  return photo;
 }
 async function fillListingPhotos(db,homes){
@@ -251,8 +294,8 @@ async function fillListingPhotos(db,homes){
  for(const home of homes){
   if(listingPhoto(home.photo)||isListingImage(home.photo)){next.push(home);continue;}
   const page=isOwnListingPage(home.url)?home.url:isOwnListingPage(home.photo)?home.photo:'';
-  if(!page){next.push(home);continue;}
-  const found=await findListingPhoto(db,page);
+  let found=page?await findListingPhoto(db,page):'';
+  if(!found)found=await findPhotoByAddress(db,home.address);
   next.push(found?{...home,photo:found}:home);
  }
  return next;
@@ -264,8 +307,6 @@ async function handle(request,env,ctx){
   await rate(env,'ip:'+await hash(request.headers.get('CF-Connecting-IP')||'unknown'),30,600);
  }
  if(path==='/listing-photo'&&request.method==='GET'){
-  const s=await getSession(request,env);
-  if(!s)throw new HttpError(404,'Photo not available.');
   const img=url.searchParams.get('img')||'';
   if(!isListingImage(img))throw new HttpError(404,'Photo not available.');
   const upstream=await fetch(img,{headers:{'User-Agent':PAGE_UA,'Accept':'image/*'},redirect:'follow',signal:AbortSignal.timeout(8000)});
