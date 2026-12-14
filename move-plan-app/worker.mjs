@@ -1,4 +1,4 @@
-import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist,displayName,isListingPortal} from './core.mjs';
+import {OWNER,ORIGIN,LEGACY_ORIGIN,GUIDE,fields,cleanInput,buyer,validateArea,approvalProblems,cityKey,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,LEGACY_HOME_SEARCH,BUDGET_FIELD,BUDGET_UNDER,cleanShortlist,displayName,isListingPortal,isOwnListingPage,isListingImage,listingPhoto,extractListingPhoto} from './core.mjs';
 import {generatePlan,locate,localBounds} from './engine.mjs';
 import {page,formPage,thanksPage,authPage,planPage,adminPage,reviewSummary,clientScript,mapScript,shortlistPage} from './views.mjs';
 const now=()=>Date.now();
@@ -157,7 +157,7 @@ async function adminAPI(request,env,ctx,path){
   if(!body.plan||JSON.stringify(body.plan).length>60000||typeof body.note!=='string'||body.note.length>3000)throw new HttpError(400,'Check the plan and personal note.');
   const data=JSON.parse(lead.data);
   if(Object.hasOwn(body,'shortlist')){
-   try{data.move_plan_shortlist=cleanShortlist(body.shortlist);}
+   try{data.move_plan_shortlist=await fillListingPhotos(env.DB,cleanShortlist(body.shortlist));}
    catch(error){throw new HttpError(400,error.message);}
   }
   if(Object.hasOwn(body,'propertySite')){
@@ -227,11 +227,53 @@ async function adminAPI(request,env,ctx,path){
  }
  throw new HttpError(404,'Unknown action.');
 }
+const PAGE_UA='Mozilla/5.0 (compatible; TobyRussellMovePlans/1.0; +https://triadhomesandliving.com/)';
+export async function findListingPhoto(db,pageUrl){
+ if(!isOwnListingPage(pageUrl))return '';
+ const key='listing-photo:'+String(pageUrl).slice(0,500);
+ const hit=await db.prepare('SELECT data FROM geo_cache WHERE key=? AND expires_at>?').bind(key,Date.now()).first();
+ if(hit)return JSON.parse(hit.data)||'';
+ let photo='';
+ try{
+  const res=await fetch(pageUrl,{headers:{'User-Agent':PAGE_UA,'Accept':'text/html'},redirect:'follow',signal:AbortSignal.timeout(8000)});
+  const finalUrl=res.url||pageUrl;
+  if(res.ok&&(isOwnListingPage(finalUrl)||isOwnListingPage(pageUrl))){
+   const type=res.headers.get('content-type')||'';
+   if(type.startsWith('image/')&&isListingImage(finalUrl))photo=finalUrl;
+   else photo=extractListingPhoto((await res.text()).slice(0,1500000),finalUrl);
+  }
+ }catch{photo='';}
+ await db.prepare('INSERT INTO geo_cache(key,data,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data,expires_at=excluded.expires_at').bind(key,JSON.stringify(photo),Date.now()+(photo?7*86400000:6*3600000)).run();
+ return photo;
+}
+async function fillListingPhotos(db,homes){
+ const next=[];
+ for(const home of homes){
+  if(listingPhoto(home.photo)||isListingImage(home.photo)){next.push(home);continue;}
+  const page=isOwnListingPage(home.url)?home.url:isOwnListingPage(home.photo)?home.photo:'';
+  if(!page){next.push(home);continue;}
+  const found=await findListingPhoto(db,page);
+  next.push(found?{...home,photo:found}:home);
+ }
+ return next;
+}
 async function handle(request,env,ctx){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==='POST'){
   if(request.headers.get('Origin')!==url.origin||![ORIGIN,LEGACY_ORIGIN].includes(url.origin))throw new HttpError(403,'Please submit from the Move Plan website.');
   await rate(env,'ip:'+await hash(request.headers.get('CF-Connecting-IP')||'unknown'),30,600);
+ }
+ if(path==='/listing-photo'&&request.method==='GET'){
+  const s=await getSession(request,env);
+  if(!s)throw new HttpError(404,'Photo not available.');
+  const img=url.searchParams.get('img')||'';
+  if(!isListingImage(img))throw new HttpError(404,'Photo not available.');
+  const upstream=await fetch(img,{headers:{'User-Agent':PAGE_UA,'Accept':'image/*'},redirect:'follow',signal:AbortSignal.timeout(8000)});
+  const type=upstream.headers.get('content-type')||'';
+  if(!upstream.ok||!type.startsWith('image/')||!isListingImage(upstream.url||img))throw new HttpError(404,'Photo not available.');
+  const bytes=await upstream.arrayBuffer();
+  if(bytes.byteLength>5000000)throw new HttpError(404,'Photo not available.');
+  return new Response(bytes,{headers:{'Content-Type':type.split(';')[0],'Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}});
  }
  if(path==='/health')return json({ok:true,service:'triad-move-plans'});
  if(path==='/app.js')return new Response(clientScript,{headers:{'Content-Type':'application/javascript','Cache-Control':'public,max-age=60'}});
@@ -264,8 +306,13 @@ async function handle(request,env,ctx){
    const title=homes?'Open your private property shortlist':'Open your private Move Plan';
    return page(title,`<section class="panel narrow"><h1>${title}</h1><p>Enter the email you used for your questionnaire. I’ll send a link to confirm it’s you.</p><form data-resend><input type="hidden" name="id" value="${/^[a-f0-9]{64}$/.test(id)?id:''}">${homes?'<input type="hidden" name="view" value="homes">':''}<label>Email<input name="email" type="email" required></label><button>Email my access link</button></form><p id="message" role="status"></p></section>`);
   }
-  const lead=await env.DB.prepare('SELECT * FROM leads WHERE id=?').bind(id).first();
+  let lead=await env.DB.prepare('SELECT * FROM leads WHERE id=?').bind(id).first();
   if(!lead||(!['APPROVED','SENT'].includes(lead.status)&&s.role!=='admin'))throw new HttpError(404,'Your plan is still being prepared. Check your email after Toby reviews it.');
+  const shown=JSON.parse(lead.data);
+  if(Array.isArray(shown.move_plan_shortlist)){
+   shown.move_plan_shortlist=await fillListingPhotos(env.DB,shown.move_plan_shortlist);
+   lead={...lead,data:JSON.stringify(shown)};
+  }
   if(homes)return shortlistPage(lead);
   const {results}=await env.DB.prepare('SELECT data FROM cities').all();
   const cities=results.map(r=>JSON.parse(r.data));const city=cities.find(c=>cityKey(c.name)===cityKey(buyer(JSON.parse(lead.data)).city));

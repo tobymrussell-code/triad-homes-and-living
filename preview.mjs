@@ -1,5 +1,10 @@
 import { createServer } from 'node:http';
 import { clientScript, formPage, mapScript, planPage, shortlistPage } from './move-plan-app/views.mjs';
+import { extractListingPhoto, isListingImage } from './move-plan-app/core.mjs';
+
+const listingPage = 'https://tobyrussell.northgroupre.com/property/104-1238052-170-virginia-dare-drive-lexington-NC-27295';
+const listingHtml = '<!doctype html><head><meta property="og:image" content="https://d36xftgacqn2p.cloudfront.net/listingphotos104/1238052-1.jpg?v=1797024401"></head><body></body>';
+const pulledPhoto = extractListingPhoto(listingHtml, listingPage);
 
 const id = 'a'.repeat(64);
 const workplace = { lat: 36.1199, lon: -80.0737, label: 'Kernersville, NC', input: 'Kernersville, NC' };
@@ -78,7 +83,7 @@ const lead = {
     buyer_guide__yard_preference: 'A good-sized yard',
     buyer_guide___everyday_places: stop.input,
     move_plan_shortlist: [
-      { address: 'Example property A · Winston-Salem', price: 285000, features: '3 bedrooms · 2 baths · 0.35 acre', notes: 'Synthetic property for design review.', url: 'https://triadhomesandliving.com/search/', driveMinutes: 16, photo: 'https://triadhomesandliving.com/assets/area-winston-salem.webp' },
+      { address: 'Example property A · Winston-Salem', price: 285000, features: '3 bedrooms · 2 baths · 0.35 acre', notes: 'Synthetic property for design review. Photo pulled from the listing page.', url: listingPage, driveMinutes: 16, photo: pulledPhoto },
       { address: 'Example property B · Winston-Salem', price: 325000, features: '4 bedrooms · 2 baths · 0.50 acre', notes: 'Synthetic property for design review. No listing photo on file.', url: 'https://triadhomesandliving.com/search/', driveMinutes: 18 }
     ]
   }),
@@ -95,6 +100,20 @@ createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ error: 'This design preview does not submit data.' }));
+    return;
+  }
+  if (url.pathname === '/listing-photo') {
+    const img = url.searchParams.get('img') || '';
+    if (!isListingImage(img)) {
+      response.writeHead(404, { 'content-type': 'text/plain' });
+      response.end('Photo not available.');
+      return;
+    }
+    const upstream = await fetch(img);
+    const type = upstream.headers.get('content-type') || 'image/jpeg';
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    response.writeHead(upstream.ok ? 200 : 404, { 'content-type': type.split(';')[0] });
+    response.end(bytes);
     return;
   }
   if (url.pathname === '/app.js' || url.pathname === '/map.js') {
