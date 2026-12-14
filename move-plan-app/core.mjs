@@ -391,13 +391,13 @@ export function areaFitReason(area,b,baseline){
  const parts=[];
  const minutes=area.workRoute?.minutes;
  const baseMinutes=baseline?.workRoute?.minutes;
- if(baseline&&Number.isFinite(area.stopMinutes)&&Number.isFinite(baseline.stopMinutes)&&area.stopMinutes+1<baseline.stopMinutes)parts.push('Closer to the stops you named than the other reference home on this plan');
- if(baseline&&Number.isFinite(minutes)&&Number.isFinite(baseMinutes)&&minutes<baseMinutes)parts.push(`Shorter drive to work than the other reference home (${minutes} min versus ${baseMinutes} min)`);
+ if(baseline&&Number.isFinite(area.stopMinutes)&&Number.isFinite(baseline.stopMinutes)&&area.stopMinutes+1<baseline.stopMinutes)parts.push('Closer to the stops you named than the other home on this plan');
+ if(baseline&&Number.isFinite(minutes)&&Number.isFinite(baseMinutes)&&minutes<baseMinutes)parts.push(`Shorter drive to work than the other home (${minutes} min versus ${baseMinutes} min)`);
  else if(Number.isFinite(minutes)&&Number.isFinite(Number(b?.commute)))parts.push(minutes<=b.commute?`About ${minutes} minutes to work, inside your ${b.commute}-minute target`:`About ${minutes} minutes to work, past your ${b.commute}-minute target`);
  const nearest=[...(area.stops||[])].filter(stop=>Number.isFinite(stop.minutes)).sort((a,c)=>a.minutes-c.minutes)[0];
  if(nearest)parts.push(`${displayPlace(nearest.label)} is about ${nearest.minutes} minutes away`);
- if(area.price>0&&b?.budget!=null)parts.push(area.price<=b.budget?`${dollars(area.price)} reference home, under your ${dollars(b.budget)} budget`:`${dollars(area.price)} reference home, above your ${dollars(b.budget)} budget`);
- else if(area.price>0)parts.push(`${dollars(area.price)} reference home on file`);
+ if(area.price>0&&b?.budget!=null)parts.push(area.price<=b.budget?`${dollars(area.price)}, under your ${dollars(b.budget)} budget`:`${dollars(area.price)}, above your ${dollars(b.budget)} budget`);
+ else if(area.price>0)parts.push(`${dollars(area.price)} for this home`);
  return parts.length?parts.slice(0,4).join('. ')+'.':'';
 }
 export function eligible(area,b,now=Date.now()) {
