@@ -1,4 +1,4 @@
-import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED,cityUndecided,listingPhoto} from './core.mjs';
+import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED,cityUndecided,cardImageUrl} from './core.mjs';
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeURL=url=>typeof url==='string'&&/^https:\/\//.test(url)?esc(url):GUIDE;
 const link=(url,label)=>`<a href="${safeURL(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
@@ -47,7 +47,7 @@ export function page(title,body,status=200){return new Response(`<!doctype html>
 .shortlist-edit-row{margin:1rem 0;padding:1rem;border:1px solid var(--line)}
 .talk-bar{display:none}
 @media(max-width:760px){.plan-hero{grid-template-columns:72px minmax(0,1fr);gap:14px}.plan-hero img{width:72px;height:72px}.map-stage #plan-map{height:300px}.talk-bar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--navy);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.talk-bar .button{width:100%;background:white;color:var(--navy);border-color:white}body:has(.talk-bar){padding-bottom:76px}}
-</style><script src="/app.js?v=20261213-area-photos" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
+</style><script src="/app.js?v=20261214-listing-photos" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 function field([name,label,type,required=true],city){
  const places=name==='buyer_guide___everyday_places';
  const example='Starbucks, Home Depot, Harris Teeter, Publix';
@@ -125,7 +125,7 @@ function listingActions(home,work,propertySite){
 function propertyCards(properties,work,propertySite){
  return properties.map(home=>{
   const actions=listingActions(home,work,propertySite);
-  const photo=listingPhoto(home.photo);
+  const photo=cardImageUrl(home.photo);
   const image=photo?`<img class="home-photo" src="${esc(photo)}" alt="Photo of ${esc(home.address)}">`:`<div class="home-photo home-photo-empty" role="img" aria-label="No photo yet">Photo coming</div>`;
   return `<article class="property-card">${image}
  <div class="property-card-top"><h2>${esc(home.address)}</h2>${home.price?`<strong class="price">${money(home.price)}</strong>`:''}</div>
@@ -336,7 +336,7 @@ async function openLead(id){
  if(lead.plan?.warnings?.length)button('Mark listed checks reviewed',async()=>{const o=JSON.parse(editor.value);o.warnings=[];editor.value=JSON.stringify(o,null,2);message('Checks marked reviewed in this editor. Save the draft to record your review. Missing locations or evidence still prevent approval.');},edit);
  const shortlist=node('details',undefined,edit);
  node('summary','Property shortlist',shortlist);
- node('p','Add the homes you want to show on the buyer’s plan and shortlist. Links on other listing sites are stored for you and are not shown to the buyer.',shortlist).className='note';
+ node('p','Add the homes you want to show on the buyer’s plan and shortlist. A listing link on your site fills the photo automatically. Links on other listing sites are stored for you and are not shown to the buyer.',shortlist).className='note';
  const siteLabel=node('label','Buyer-facing property site (optional)',shortlist),site=node('input',undefined,siteLabel);
  site.type='url';site.placeholder='https://triadhomesandliving.com/search/';site.value=lead.data.move_plan_property_site||'';
  node('p','Leave this blank to send buyers to triadhomesandliving.com. A link on your own site can be opened. A portal link cannot.',shortlist).className='note';
@@ -344,7 +344,7 @@ async function openLead(id){
  function propertyRow(home={}){
   const row=node('fieldset',undefined,propertyRows);row.className='shortlist-edit-row';
   node('legend','Property',row);
-  for(const [key,title,type] of [['address','Address','text'],['price','Asking price','number'],['features','Key details, such as beds and lot size','text'],['driveMinutes','Drive to work in minutes (optional)','number'],['photo','Primary photo URL (optional, hosted on your site)','url'],['url','Listing link','url'],['notes','Notes for the buyer','text']]){
+  for(const [key,title,type] of [['address','Address','text'],['price','Asking price','number'],['features','Key details, such as beds and lot size','text'],['driveMinutes','Drive to work in minutes (optional)','number'],['photo','Photo URL (optional). Leave blank to use the first photo on your listing link.','url'],['url','Listing link','url'],['notes','Notes for the buyer','text']]){
    const label=node('label',title,row),input=node('input',undefined,label);
    input.type=type;input.dataset.property=key;input.value=home[key]??'';
   }

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import worker,{drain} from './worker.mjs';
 import {reviewSummary,planPage} from './views.mjs';
 import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery} from './engine.mjs';
-import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops,cityUndecided,choosePlanAreas,areaFitReason,cleanShortlist,listingPhoto} from './core.mjs';
+import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops,cityUndecided,choosePlanAreas,areaFitReason,cleanShortlist,listingPhoto,extractListingPhoto,cardImageUrl} from './core.mjs';
 class D1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));}
  prepare(sql){const db=this.db;let args=[];return {bind(...values){args=values;return this;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){const x=db.prepare(sql).run(...args);return {meta:{changes:Number(x.changes)}};}};}
@@ -353,6 +353,18 @@ test('secondary areas, undecided buyers, and listing photos stay on real records
  assert.match(html,/Photo coming/);
  assert.match(html,/Ask Toby about this home/);
  assert.doesNotMatch(html,/zillow/i);
+});
+test('listing pages yield their main photo and portal images stay off the card',()=>{
+ const page='https://tobyrussell.northgroupre.com/property/104-1238052-170-virginia-dare-drive-lexington-NC-27295';
+ const main='https://d36xftgacqn2p.cloudfront.net/listingphotos104/1238052-1.jpg?v=1';
+ const html=`<html><head><meta property="og:image" content="${main}"><meta property="og:image" content="https://www.zillow.com/a.jpg"></head><img src="https://d36xftgacqn2p.cloudfront.net/listingphotos104/thumbnails/1238052-1.jpg"><script>"photo":"https://d36xftgacqn2p.cloudfront.net/listingphotos104/999-1.jpg"</script></html>`;
+ assert.equal(extractListingPhoto(html,page),main);
+ assert.equal(extractListingPhoto('<title>Just a moment...</title><p>cf-mitigated</p>',page),'');
+ assert.equal(extractListingPhoto('<meta property="og:image" content="https://triadhomesandliving.com/assets/triad-homes-social.webp">','https://triadhomesandliving.com/search/'),'');
+ assert.equal(extractListingPhoto('<p>No photo</p>','https://triadhomesandliving.com/search/'),'');
+ assert.match(cardImageUrl(main),/^\/listing-photo\?img=/);
+ assert.equal(cardImageUrl('https://triadhomesandliving.com/assets/area-winston-salem.webp'),'https://triadhomesandliving.com/assets/area-winston-salem.webp');
+ assert.equal(listingPhoto('https://photos.zillowstatic.com/fp/x.jpg'),'');
 });
 test('stale evidence, budget, yard and separation prevent unsupported matches',()=>{
  const b={budget:400000,beds:3,home:'Existing single-family home',yard:'An acre or more',city:'Lexington',priority:'A shorter drive to work'};

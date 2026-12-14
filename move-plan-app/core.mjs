@@ -36,10 +36,10 @@ export function cleanShortlist(items){
   const rawPhoto=String(item.photo??'').trim();
   if(rawPhoto){
    let pic;
-   try{pic=new URL(rawPhoto);}catch{throw new Error('Use an HTTPS photo hosted on your site, or leave the photo blank.');}
-   if(pic.protocol!=='https:'||pic.username||pic.password||pic.href.length>1000)throw new Error('Use an HTTPS photo hosted on your site, or leave the photo blank.');
-   if(isListingPortal(pic.href))throw new Error('Portal photos are not shown to buyers. Host the image on your site, or leave it blank.');
-   if(!PHOTO_HOSTS.has(pic.hostname.toLowerCase()))throw new Error('Host the photo on triadhomesandliving.com so it can load for the buyer, or leave it blank.');
+   try{pic=new URL(rawPhoto);}catch{throw new Error('Use an HTTPS photo or a listing page on your site, or leave the photo blank.');}
+   if(pic.protocol!=='https:'||pic.username||pic.password||pic.href.length>1000)throw new Error('Use an HTTPS photo or a listing page on your site, or leave the photo blank.');
+   if(isListingPortal(pic.href))throw new Error('Portal photos are not shown to buyers. Use your own listing page, or leave the photo blank.');
+   if(!isListingImage(pic.href)&&!isOwnListingPage(pic.href))throw new Error('Use a photo from your site, or paste your listing page in the listing link and leave this blank.');
    photo=pic.href;
   }
   return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{}),...(photo?{photo}:{})};
@@ -191,7 +191,8 @@ export function openingLine(welcome){
 }
 const LISTING_PORTAL=/(^|\.)(zillow|zillowstatic|trulia|redfin|realtor|homes)\.com$/i;
 const PHOTO_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com']);
-const OWN_LISTING_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com']);
+const OWN_LISTING_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com','tobyrussell.northgroupre.com','www.northgroupre.com','northgroupre.com']);
+const GENERIC_SITE_IMAGE=/\/assets\/(?:triad-homes-social|toby-headshot|favicon|homesmart|brokerage-logo|equal-housing)/i;
 function httpsUrl(url){
  try{
   const parsed=new URL(String(url??'').trim());
@@ -214,10 +215,50 @@ export function buyerFacingUrl(url,propertySite=''){
  if(site&&!isListingPortal(site.href)&&host===site.hostname.toLowerCase())return listing.href;
  return '';
 }
+export function isOwnListingPage(url){
+ const parsed=httpsUrl(url);
+ return !!parsed&&OWN_LISTING_HOSTS.has(parsed.hostname.toLowerCase());
+}
+export function isListingImage(url){
+ const parsed=httpsUrl(url);
+ if(!parsed||isListingPortal(parsed.href)||GENERIC_SITE_IMAGE.test(parsed.pathname))return false;
+ const host=parsed.hostname.toLowerCase();
+ if(PHOTO_HOSTS.has(host))return /\.(?:jpe?g|png|webp|gif|avif)(?:$|\?)/i.test(parsed.pathname+parsed.search);
+ return host.endsWith('.cloudfront.net')&&/\/listingphotos\d*\//i.test(parsed.pathname);
+}
 export function listingPhoto(url){
  const parsed=httpsUrl(url);
- if(!parsed||isListingPortal(parsed.href)||!PHOTO_HOSTS.has(parsed.hostname.toLowerCase()))return '';
+ if(!parsed||isListingPortal(parsed.href)||!PHOTO_HOSTS.has(parsed.hostname.toLowerCase())||!isListingImage(parsed.href))return '';
  return parsed.href;
+}
+function attrUrl(tag){
+ const content=String(tag||'').match(/content\s*=\s*["']([^"']+)["']/i);
+ return content?content[1].replace(/&amp;/g,'&').replace(/\\\//g,'/'):'';
+}
+function absUrl(value,base){
+ try{return new URL(String(value||'').replace(/&amp;/g,'&').replace(/\\\//g,'/'),base).href;}catch{return '';}
+}
+export function extractListingPhoto(html,pageUrl){
+ const text=String(html||'');
+ if(/Just a moment|cf-mitigated/i.test(text)&&!/og:image/i.test(text))return '';
+ const found=[];
+ const add=value=>{
+  const abs=absUrl(value,pageUrl);
+  if(abs&&isListingImage(abs)&&!found.includes(abs))found.push(abs);
+ };
+ for(const tag of text.match(/<meta\b[^>]*>/gi)||[]){
+  if(!/og:image|twitter:image/i.test(tag))continue;
+  add(attrUrl(tag));
+ }
+ for(const match of text.matchAll(/"photo"\s*:\s*"([^"]+)"/gi))add(match[1]);
+ for(const match of text.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi))add(match[1]);
+ return found.find(url=>/\/listingphotos/i.test(url)&&!/\/thumbnails\//i.test(url))||found[0]||'';
+}
+export function cardImageUrl(photo){
+ const own=listingPhoto(photo);
+ if(own)return own;
+ if(isListingImage(photo))return '/listing-photo?img='+encodeURIComponent(photo);
+ return '';
 }
 export function buyerSearchUrl(propertySite=''){
  const site=httpsUrl(propertySite);
