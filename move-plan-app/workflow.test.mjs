@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import worker,{drain} from './worker.mjs';
 import {reviewSummary,planPage} from './views.mjs';
 import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery} from './engine.mjs';
-import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops} from './core.mjs';
+import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops,cityUndecided,choosePlanAreas,areaFitReason,cleanShortlist,listingPhoto} from './core.mjs';
 class D1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));}
  prepare(sql){const db=this.db;let args=[];return {bind(...values){args=values;return this;},async first(){return db.prepare(sql).get(...args)||null;},async all(){return {results:db.prepare(sql).all(...args)};},async run(){const x=db.prepare(sql).run(...args);return {meta:{changes:Number(x.changes)}};}};}
@@ -315,6 +315,44 @@ test('named stops stay on the plan, chains use the nearest store, and an unmatch
  assert.match(html,/mystery shop/i);
  assert.match(html,/Couldn(?:'|&#39;)t pin this one, Toby will check it/);
  assert.doesNotMatch(html,/Greensboro/);
+});
+test('secondary areas, undecided buyers, and listing photos stay on real records',async()=>{
+ assert.equal(cityUndecided(''),true);
+ assert.equal(cityUndecided('not sure'),true);
+ assert.equal(cityUndecided("I'm not sure"),true);
+ assert.equal(cityUndecided('open'),true);
+ assert.equal(cityUndecided('Winston-Salem, NC'),false);
+ const home=(id,city,minutes,stopMinutes,price,lat,lon=-80.2)=>({id,title:city+' reference',city,address:id+' NC',price,beds:3,acres:0.4,sqft:1600,lat,lon,workRoute:{minutes,miles:Math.round(minutes/2)},stopMinutes,stops:[{label:'home depot',minutes:stopMinutes}]});
+ const namedBuyer={city:'Winston-Salem',commute:15,budget:350000,priority:'A balance of these priorities',beds:3,home:'Existing single-family home',yard:'A good-sized yard'};
+ const named=choosePlanAreas([home('ws','Winston Salem',14,20,300000,36.1,-80.24)],[home('kv','Kernersville',22,8,280000,36.12,-80.08)],namedBuyer);
+ assert.equal(named.find(area=>area.city==='Winston Salem').group,'Your preferred city');
+ const secondary=named.find(area=>area.group==='Also worth a look');
+ assert.equal(secondary.city,'Kernersville');
+ const reason=areaFitReason(secondary,namedBuyer,named[0]);
+ assert.match(reason,/Closer to the stops you named/);
+ assert.match(reason,/past your 15-minute target/);
+ assert.match(reason,/\$280,000/);
+ assert.doesNotMatch(reason,/median|average price|typical home/i);
+ const openAreas=choosePlanAreas([
+  home('a','Winston Salem',12,10,290000,36.1),
+  home('b','Thomasville',18,14,270000,35.88),
+  home('c','Lexington',25,20,260000,35.82)
+ ],[],{...namedBuyer,city:'not sure'});
+ assert.ok(openAreas.length>=2&&openAreas.length<=4);
+ assert.ok(openAreas.every(area=>area.group==='Suggested area'));
+ assert.equal(new Set(openAreas.map(area=>area.city)).size,openAreas.length);
+ const kept=cleanShortlist([{address:'1 Example',price:280000,features:'3 bedrooms',notes:'',url:'https://triadhomesandliving.com/search/',photo:'https://triadhomesandliving.com/assets/area-winston-salem.webp'}]);
+ assert.equal(kept[0].photo,'https://triadhomesandliving.com/assets/area-winston-salem.webp');
+ assert.throws(()=>cleanShortlist([{address:'1 Example',price:280000,features:'',notes:'',url:'https://triadhomesandliving.com/a',photo:'https://photos.zillowstatic.com/fp/x.jpg'}]),/Portal photos/);
+ assert.equal(listingPhoto('https://www.zillow.com/photo.jpg'),'');
+ const areas=named.map((area,index)=>({...area,note:'Reference home on file.',reason:areaFitReason(area,namedBuyer,index?named[0]:null)}));
+ const html=await planPage({id:'e'.repeat(64),status:'SENT',data:JSON.stringify({...sample,buyer_guide__area_of_interest:'Winston-Salem',buyer_guide___everyday_places:'home depot',move_plan_shortlist:[{address:'With photo',price:280000,features:'3 bedrooms · 0.4 acre',notes:'',url:'https://triadhomesandliving.com/search/',photo:'https://triadhomesandliving.com/assets/area-winston-salem.webp'},{address:'No photo',price:300000,features:'3 bedrooms',notes:'',url:'https://www.zillow.com/homedetails/secret'}]}),plan:JSON.stringify({welcome:'Here is your plan.',areas,work:{lat:36.12,lon:-80.07,label:'Kernersville'},tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem'},commute:{miles:10,minutes:14},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.22,label:'Home Depot',miles:8,minutes:12}]}})}).text();
+ assert.match(html,/Also worth a look/);
+ assert.match(html,/Kernersville/);
+ assert.match(html,/src="https:\/\/triadhomesandliving.com\/assets\/area-winston-salem.webp"/);
+ assert.match(html,/Photo coming/);
+ assert.match(html,/Ask Toby about this home/);
+ assert.doesNotMatch(html,/zillow/i);
 });
 test('stale evidence, budget, yard and separation prevent unsupported matches',()=>{
  const b={budget:400000,beds:3,home:'Existing single-family home',yard:'An acre or more',city:'Lexington',priority:'A shorter drive to work'};

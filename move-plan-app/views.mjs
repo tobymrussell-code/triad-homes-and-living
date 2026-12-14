@@ -1,4 +1,4 @@
-import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED} from './core.mjs';
+import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED,cityUndecided,listingPhoto} from './core.mjs';
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeURL=url=>typeof url==='string'&&/^https:\/\//.test(url)?esc(url):GUIDE;
 const link=(url,label)=>`<a href="${safeURL(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
@@ -41,13 +41,13 @@ export function page(title,body,status=200){return new Response(`<!doctype html>
 .steps{margin:8px 0 0;padding-left:18px}.steps li{margin:10px 0}
 .property-intro{max-width:800px;margin:0 0 2rem}.property-intro .eyebrow{margin:1.5rem 0 0}
 .property-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
-.property-card{padding:1.35rem;border:1px solid var(--line);border-top:3px solid var(--gold);background:white;margin:0}
+.property-card{padding:1.35rem;border:1px solid var(--line);border-top:3px solid var(--gold);background:white;margin:0}.home-photo{width:100%;height:190px;object-fit:cover;border-radius:4px;background:#efece3;display:block;margin:0 0 14px}.home-photo-empty{display:grid;place-items:center;color:var(--muted);font-size:14px;border:1px dashed var(--line)}
 .property-card-top{display:flex;gap:1rem;justify-content:space-between;align-items:baseline;flex-wrap:wrap}.property-card h2,.property-card h3{font-size:1.35rem;margin:0}
 .property-facts{color:var(--muted);margin:.65rem 0}
 .shortlist-edit-row{margin:1rem 0;padding:1rem;border:1px solid var(--line)}
 .talk-bar{display:none}
 @media(max-width:760px){.plan-hero{grid-template-columns:72px minmax(0,1fr);gap:14px}.plan-hero img{width:72px;height:72px}.map-stage #plan-map{height:300px}.talk-bar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--navy);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.talk-bar .button{width:100%;background:white;color:var(--navy);border-color:white}body:has(.talk-bar){padding-bottom:76px}}
-</style><script src="/app.js?v=20261213-place-pins" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
+</style><script src="/app.js?v=20261213-area-photos" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 function field([name,label,type,required=true],city){
  const places=name==='buyer_guide___everyday_places';
  const example='Starbucks, Home Depot, Harris Teeter, Publix';
@@ -125,7 +125,9 @@ function listingActions(home,work,propertySite){
 function propertyCards(properties,work,propertySite){
  return properties.map(home=>{
   const actions=listingActions(home,work,propertySite);
-  return `<article class="property-card">
+  const photo=listingPhoto(home.photo);
+  const image=photo?`<img class="home-photo" src="${esc(photo)}" alt="Photo of ${esc(home.address)}">`:`<div class="home-photo home-photo-empty" role="img" aria-label="No photo yet">Photo coming</div>`;
+  return `<article class="property-card">${image}
  <div class="property-card-top"><h2>${esc(home.address)}</h2>${home.price?`<strong class="price">${money(home.price)}</strong>`:''}</div>
  ${home.features?`<p class="property-facts">${esc(home.features)}</p>`:''}
  ${actions.drive}
@@ -167,7 +169,7 @@ function costSection(areas,homes,b){
 export function shortlistPage(lead){
  const data=JSON.parse(lead.data),b=buyer(data),properties=data.move_plan_shortlist||[];
  const plan=lead.plan?JSON.parse(lead.plan):null;
- const name=displayName(b.first),town=displayPlace(b.city);
+ const name=displayName(b.first),town=cityUndecided(b.city)?'Still choosing an area':displayPlace(b.city);
  const cards=propertyCards(properties,plan?.work,data.move_plan_property_site);
  return page(`${name}’s homes`,`<section class="property-intro"><a href="/move-plan/${esc(lead.id)}">← Back to your Move Plan</a>
  <p class="eyebrow">TRIAD HOMES &amp; LIVING</p><h1>Your property shortlist</h1><p>Homes selected for your search in ${esc(town)}. ${esc(budgetDescription(b))} · ${esc(bedroomDescription(b))}.</p></section>
@@ -177,8 +179,8 @@ export function shortlistPage(lead){
 
 export function planPage(lead,city){
  const data=JSON.parse(lead.data),b=buyer(data),p=JSON.parse(lead.plan);
- const name=displayName(b.first),town=displayPlace(b.city);
- const shown=(p.areas||[]).slice(0,3);
+ const name=displayName(b.first),undecided=cityUndecided(b.city),town=undecided?'Still choosing an area':displayPlace(b.city);
+ const shown=(p.areas||[]).slice(0,undecided?4:3);
  const extra=(p.areas||[]).length-shown.length;
  const homes=data.move_plan_shortlist||[];
  const trip=relevantTrip(withNamedStops(p.tripGuide,data.buyer_guide___everyday_places),b.city,p.areas||[]);
@@ -188,8 +190,11 @@ export function planPage(lead,city){
  const guide=city?.guide&&city.guide!==GUIDE?`<p>${link(city.guide,'Town buyer guide')}</p>`:'';
  const resources=city?.resources||[];
  const resourceBlock=resources.length||guide?`<section class="panel"><h2>Local resources for ${esc(displayPlace(city?.name||town))}</h2>${resources.length?`<ul>${resources.map(r=>`<li>${link(r.url,r.title)}</li>`).join('')}</ul>`:''}${guide}</section>`:'';
+ const hasSecondary=shown.some(area=>area.group==='Also worth a look');
+ const areaLede=undecided?'Ranked from your budget, drive time, and the stops you named. Each card is one reference home on file, not a price for the whole town.':hasSecondary?'Your city is listed first. One more area is included because a reference home there fits the budget, drive, or stops you named.':'';
  const areaCards=shown.map(a=>{
   const facts=[];
+  if(a.reason)facts.push(a.reason);
   if(a.note)facts.push(a.note);
   if(Number.isFinite(a.workRoute?.minutes))facts.push(`About ${a.workRoute.minutes} minutes to work${Number.isFinite(a.workRoute?.miles)?` (${a.workRoute.miles} miles)`:''}.`);
   for(const stop of (a.stops||[]).filter(s=>s?.label).slice(0,3))facts.push(Number.isFinite(stop.minutes)?`${displayPlace(stop.label)} is about ${stop.minutes} minutes away.`:`${displayPlace(stop.label)} still needs a drive time.`);
@@ -208,7 +213,7 @@ export function planPage(lead,city){
  const homeCards=propertyCards(homes,p.work,data.move_plan_property_site);
  const pre=b.preapproval==='Not yet'?`<li><strong>Financing.</strong> ${b.lender.startsWith('Yes')?'You asked for a lender introduction. Toby will follow up before you make an offer.':'If you want a lender introduction, ask Toby before you make an offer.'}</li>`:'';
  return page(`${name}’s Move Plan`,`<section class="plan-hero"><img src="https://triadhomesandliving.com/assets/toby-headshot-480.webp" alt="Toby Russell, REALTOR®"><div><p class="eyebrow">YOUR PERSONALIZED MOVE PLAN</p><h1>Hi ${esc(name)}.</h1><p class="criteria">${esc(town)} · ${esc(budgetDescription(b))} · ${esc(bedroomDescription(b))} · ${esc(b.home)} · ${esc(b.yard)} · Work trip up to ${b.commute} minutes</p>${welcome?`<p class="welcome">${esc(welcome)}</p>`:''}<div class="actions"><a class="button" href="${talk}">Talk to Toby</a>${homes.length?`<a class="button secondary" href="/homes/${esc(lead.id)}">Open your property shortlist</a>`:''}</div></div></section>${lead.status==='DRAFT'?'<p class="warnings">DRAFT · Visible to Toby for review. The buyer’s link opens only after approval.</p>':''}
-<section id="areas"><h2>Best-fit areas</h2>${areaCards?`<div class="fit-grid">${areaCards}</div>${extra?`<p class="note">Toby has ${extra} more area${extra===1?'':'s'} in your file. Ask him about ${extra===1?'it':'them'}.</p>`:''}`:`<div class="fit-card"><p>No reference home on file matched your budget, bedrooms, yard, and drive time yet. Toby checks these before they show up here. Nothing on this page is a guess at town-wide prices.</p></div>`}</section>
+<section id="areas"><h2>Best-fit areas</h2>${areaLede?`<p>${esc(areaLede)}</p>`:''}${areaCards?`<div class="fit-grid">${areaCards}</div>${extra?`<p class="note">Toby has ${extra} more area${extra===1?'':'s'} in your file. Ask him about ${extra===1?'it':'them'}.</p>`:''}`:`<div class="fit-card"><p>No reference home on file matched your budget, bedrooms, yard, and drive time yet. Toby checks these before they show up here. Nothing on this page is a guess at town-wide prices.</p></div>`}</section>
 <section id="homes"><h2>Homes that match now</h2>${homeCards?`<div class="property-list">${homeCards}</div><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:`<div class="fit-card"><p>Toby hasn’t added homes to your shortlist yet. When he approves specific listings, they show up here and on your homes page.</p><p><a class="button" href="${talk}">Ask Toby what is available</a></p></div>`}</section>
 <section class="panel" id="drives"><h2>Daily drives</h2><p class="fine-print">Drive times are typical road estimates, without live traffic. Pins for a whole town use the town center.</p>${tripSummary(trip,p.work,b.commute)}${mapOverview({...p,areas:shown},town,trip)}${tripDetails(trip)}<noscript><p>Use the directions links in the table.</p></noscript><details><summary>Check the matched addresses</summary><ul>${[p.work,...(trip.destinations||[]).filter(a=>a.kind==='place')].filter(Boolean).map(a=>a.unmatched?`<li>${esc(displayPlace(a.input||a.name))} — ${esc(UNPINNED)}</li>`:`<li>${esc(displayPlace(a.input||a.label))} — ${a.label?link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.label),displayPlace(a.label)):'No map match yet'}${a.approximate?' · Broad match, confirm the exact entrance':''}</li>`).join('')}</ul></details></section>
 ${costSection(shown,homes,b)}
@@ -339,7 +344,7 @@ async function openLead(id){
  function propertyRow(home={}){
   const row=node('fieldset',undefined,propertyRows);row.className='shortlist-edit-row';
   node('legend','Property',row);
-  for(const [key,title,type] of [['address','Address','text'],['price','Asking price','number'],['features','Key details, such as beds and lot size','text'],['driveMinutes','Drive to work in minutes (optional)','number'],['url','Listing link','url'],['notes','Notes for the buyer','text']]){
+  for(const [key,title,type] of [['address','Address','text'],['price','Asking price','number'],['features','Key details, such as beds and lot size','text'],['driveMinutes','Drive to work in minutes (optional)','number'],['photo','Primary photo URL (optional, hosted on your site)','url'],['url','Listing link','url'],['notes','Notes for the buyer','text']]){
    const label=node('label',title,row),input=node('input',undefined,label);
    input.type=type;input.dataset.property=key;input.value=home[key]??'';
   }

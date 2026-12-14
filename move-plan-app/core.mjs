@@ -32,7 +32,17 @@ export function cleanShortlist(items){
    driveMinutes=Number(item.driveMinutes);
    if(!Number.isInteger(driveMinutes)||driveMinutes<1||driveMinutes>240)throw new Error('Check the drive time to work.');
   }
-  return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{})};
+  let photo='';
+  const rawPhoto=String(item.photo??'').trim();
+  if(rawPhoto){
+   let pic;
+   try{pic=new URL(rawPhoto);}catch{throw new Error('Use an HTTPS photo hosted on your site, or leave the photo blank.');}
+   if(pic.protocol!=='https:'||pic.username||pic.password||pic.href.length>1000)throw new Error('Use an HTTPS photo hosted on your site, or leave the photo blank.');
+   if(isListingPortal(pic.href))throw new Error('Portal photos are not shown to buyers. Host the image on your site, or leave it blank.');
+   if(!PHOTO_HOSTS.has(pic.hostname.toLowerCase()))throw new Error('Host the photo on triadhomesandliving.com so it can load for the buyer, or leave it blank.');
+   photo=pic.href;
+  }
+  return {address,price,features,notes,url:source.href,...(driveMinutes?{driveMinutes}:{}),...(photo?{photo}:{})};
  });
 }
 export const BUDGET_MIN = 125000;
@@ -179,7 +189,8 @@ export function openingLine(welcome){
  if(!text)return '';
  return text.charAt(0).toUpperCase()+text.slice(1);
 }
-const LISTING_PORTAL=/(^|\.)(zillow|trulia|redfin|realtor|homes)\.com$/i;
+const LISTING_PORTAL=/(^|\.)(zillow|zillowstatic|trulia|redfin|realtor|homes)\.com$/i;
+const PHOTO_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com']);
 const OWN_LISTING_HOSTS=new Set(['triadhomesandliving.com','www.triadhomesandliving.com','triadhomesliving.com','www.triadhomesliving.com']);
 function httpsUrl(url){
  try{
@@ -203,10 +214,87 @@ export function buyerFacingUrl(url,propertySite=''){
  if(site&&!isListingPortal(site.href)&&host===site.hostname.toLowerCase())return listing.href;
  return '';
 }
+export function listingPhoto(url){
+ const parsed=httpsUrl(url);
+ if(!parsed||isListingPortal(parsed.href)||!PHOTO_HOSTS.has(parsed.hostname.toLowerCase()))return '';
+ return parsed.href;
+}
 export function buyerSearchUrl(propertySite=''){
  const site=httpsUrl(propertySite);
  if(site&&!isListingPortal(site.href))return site.href;
  return 'https://triadhomesandliving.com/search/';
+}
+export function cityUndecided(city){
+ const text=String(city??'').toLowerCase().replace(/[^a-z\s']/g,' ').replace(/\s+/g,' ').trim();
+ if(!text)return true;
+ if(/^(not sure|not sure yet|unsure|uncertain|open|open to anything|open to suggestions|open to areas|anywhere|any area|any city|no preference|undecided|dont know|don t know|do not know|i don t know|i dont know|idk|tbd|na|n a|none|whatever|flexible|you decide|help me decide)$/.test(text))return true;
+ return /\b(not sure|no preference|undecided|dont know|don t know)\b/.test(text);
+}
+const dollars=n=>'$'+Math.round(Number(n)).toLocaleString('en-US');
+export function compareAreas(b){
+ const priority=b?.priority;
+ return (a,c)=>{
+  if(priority==='A shorter drive to work')return a.workRoute.minutes-c.workRoute.minutes||a.price-c.price;
+  if(priority==='Convenience to everyday stops')return a.stopMinutes-c.stopMinutes||a.workRoute.minutes-c.workRoute.minutes;
+  if(priority==='More yard or land')return c.acres-a.acres||a.price-c.price;
+  return a.price-c.price||c.sqft-a.sqft||c.acres-a.acres||a.workRoute.minutes-c.workRoute.minutes;
+ };
+}
+function takeAreas(chosen,pool,count){
+ for(const area of pool){
+  if(chosen.length>=count)break;
+  if(!chosen.includes(area)&&chosen.every(other=>distance(other,area)>=2))chosen.push(area);
+ }
+}
+export function choosePlanAreas(fitting,stretch,b){
+ const sort=pool=>[...pool].sort(compareAreas(b));
+ if(cityUndecided(b.city)){
+  const ranked=sort(fitting).concat(sort(stretch));
+  const chosen=[];
+  const seen=new Set();
+  for(const area of ranked){
+   if(chosen.length>=4)break;
+   if(chosen.some(other=>distance(other,area)<2))continue;
+   const key=cityKey(area.city);
+   if(seen.has(key))continue;
+   seen.add(key);
+   chosen.push(area);
+  }
+  if(chosen.length<2)takeAreas(chosen,ranked,4);
+  return chosen.slice(0,4).map((area,index)=>({...area,label:String.fromCharCode(65+index),group:'Suggested area'}));
+ }
+ const home=cityKey(b.city);
+ const inCity=pool=>pool.filter(area=>cityKey(area.city)===home);
+ const elsewhere=pool=>pool.filter(area=>cityKey(area.city)!==home);
+ const chosen=[];
+ takeAreas(chosen,sort(inCity(fitting)),2);
+ if(!chosen.length)takeAreas(chosen,sort(inCity(stretch)),1);
+ const before=chosen.length;
+ takeAreas(chosen,sort(elsewhere(fitting)),before+1);
+ if(chosen.length===before)takeAreas(chosen,sort(elsewhere(stretch)),before+1);
+ takeAreas(chosen,sort(fitting),4);
+ takeAreas(chosen,sort(stretch),4);
+ let markedOther=false;
+ return chosen.slice(0,4).map((area,index)=>{
+  const other=cityKey(area.city)!==home;
+  let group='Your preferred city';
+  if(other){group=markedOther?'Nearby option':'Also worth a look';markedOther=true;}
+  else if(area.workRoute?.minutes>b.commute)group='Your city, longer drive';
+  return {...area,label:String.fromCharCode(65+index),group};
+ });
+}
+export function areaFitReason(area,b,baseline){
+ const parts=[];
+ const minutes=area.workRoute?.minutes;
+ const baseMinutes=baseline?.workRoute?.minutes;
+ if(baseline&&Number.isFinite(area.stopMinutes)&&Number.isFinite(baseline.stopMinutes)&&area.stopMinutes+1<baseline.stopMinutes)parts.push('Closer to the stops you named than the other reference home on this plan');
+ if(baseline&&Number.isFinite(minutes)&&Number.isFinite(baseMinutes)&&minutes<baseMinutes)parts.push(`Shorter drive to work than the other reference home (${minutes} min versus ${baseMinutes} min)`);
+ else if(Number.isFinite(minutes)&&Number.isFinite(Number(b?.commute)))parts.push(minutes<=b.commute?`About ${minutes} minutes to work, inside your ${b.commute}-minute target`:`About ${minutes} minutes to work, past your ${b.commute}-minute target`);
+ const nearest=[...(area.stops||[])].filter(stop=>Number.isFinite(stop.minutes)).sort((a,c)=>a.minutes-c.minutes)[0];
+ if(nearest)parts.push(`${displayPlace(nearest.label)} is about ${nearest.minutes} minutes away`);
+ if(area.price>0&&b?.budget!=null)parts.push(area.price<=b.budget?`${dollars(area.price)} reference home, under your ${dollars(b.budget)} budget`:`${dollars(area.price)} reference home, above your ${dollars(b.budget)} budget`);
+ else if(area.price>0)parts.push(`${dollars(area.price)} reference home on file`);
+ return parts.length?parts.slice(0,4).join('. ')+'.':'';
 }
 export function eligible(area,b,now=Date.now()) {
  if (!area.active || !area.source || !Number.isFinite(Date.parse(area.checkedAt)) || Date.parse(area.checkedAt)>now+86400000 || now - Date.parse(area.checkedAt)>30*86400000 || !Number.isFinite(area.lat) || !Number.isFinite(area.lon)) return false;
@@ -218,13 +306,7 @@ export function eligible(area,b,now=Date.now()) {
  return true;
 }
 export function rankAndChoose(candidates,b) {
- const priority=b.priority;
- const sorted=[...candidates].sort((a,c)=>{
-  if (priority==='A shorter drive to work') return a.workRoute.minutes-c.workRoute.minutes || a.price-c.price;
-  if (priority==='Convenience to everyday stops') return a.stopMinutes-c.stopMinutes || a.workRoute.minutes-c.workRoute.minutes;
-  if (priority==='More yard or land') return c.acres-a.acres || a.price-c.price;
-  return a.price-c.price || c.sqft-a.sqft || c.acres-a.acres || a.workRoute.minutes-c.workRoute.minutes;
- });
+ const sorted=[...candidates].sort(compareAreas(b));
  const preferred=sorted.filter(a=>cityKey(a.city)===cityKey(b.city));
  const nearby=sorted.filter(a=>cityKey(a.city)!==cityKey(b.city));
  const chosen=[];
