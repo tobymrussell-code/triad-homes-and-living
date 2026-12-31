@@ -20,14 +20,14 @@ document.querySelectorAll('[data-review-carousel]').forEach(carousel=>{const tra
  const track=(event,params={})=>{if(getChoice()==='accepted')window.dataLayer.push({event,...params});};
  const banner=document.createElement('section');
  banner.className='privacy-banner';banner.hidden=true;banner.setAttribute('role','region');banner.setAttribute('aria-labelledby','privacy-banner-title');
- banner.innerHTML='<div class="privacy-banner__copy"><h2 id="privacy-banner-title" class="sr-only">Analytics choice</h2><p>Okay to use optional analytics so I can see which pages help? Your form entries aren’t shared. <a href="/privacy/">Privacy</a></p></div><div class="privacy-banner__actions"><button type="button" data-consent-reject>No thanks</button><button type="button" data-consent-accept>Allow</button></div>';
+ banner.innerHTML='<div class="privacy-banner__copy"><h2 id="privacy-banner-title" class="sr-only">Analytics choice</h2><p>Optional analytics? Form entries stay private. <a href="/privacy/">Privacy</a></p></div><div class="privacy-banner__actions"><button type="button" data-consent-reject>No thanks</button><button type="button" data-consent-accept>Allow</button></div>';
  const settings=document.createElement('button');settings.type='button';settings.className='privacy-settings-button';settings.textContent='Privacy settings';
  const legalNav=document.querySelector('nav[aria-label="Legal information"]');settings.className='privacy-settings-link';document.body.append(banner);(legalNav||document.body).append(settings);
- const updateConsentUI=()=>{const open=!getChoice();banner.hidden=!open;settings.hidden=false;};
+ const updateConsentUI=()=>{const open=!getChoice();banner.hidden=!open;settings.hidden=false;document.body.classList.toggle('consent-open',open);};
  const choose=value=>{const wasLoaded=gtmLoaded;setChoice(value);updateConsentUI();if(value==='accepted'){loadGtm();if(document.querySelector('.guide-body'))track('view_article',{content_type:'guide',page_path:location.pathname});}else if(wasLoaded){location.reload();}else settings.focus();}
  banner.querySelector('[data-consent-accept]').addEventListener('click',()=>choose('accepted'));
  banner.querySelector('[data-consent-reject]').addEventListener('click',()=>choose('rejected'));
- settings.addEventListener('click',()=>{banner.hidden=false;banner.querySelector('[data-consent-accept]').focus();});
+ settings.addEventListener('click',()=>{banner.hidden=false;document.body.classList.add('consent-open');banner.querySelector('[data-consent-accept]').focus();});
  if(getChoice()==='accepted'){loadGtm();if(document.querySelector('.guide-body'))track('view_article',{content_type:'guide',page_path:location.pathname});}
  else updateConsentUI();
 

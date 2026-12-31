@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/buying-well-septic-davidson-county/",
   "slug": "buying-well-septic-davidson-county",
-  "title": "Buying a Home With Well and Septic in Davidson County NC | Toby Russell",
+  "title": "Buying a House With Well and Septic in Davidson County",
   "description": "Buying a home with well and septic in Davidson County NC? Check the septic permit's bedroom count, test the well, inspect the system, and use due diligence wisely.",
   "primaryKeyword": "buying a house with well and septic davidson county",
   "category": "Buying",
@@ -18,7 +18,7 @@
     "north-carolina-buyer-beware"
   ],
   "datePublished": "2026-10-16",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/closing-costs-north-carolina/",
   "slug": "closing-costs-north-carolina",
-  "title": "Closing Costs in North Carolina: Who Pays What | Toby Russell",
+  "title": "Closing Costs in North Carolina | Toby Russell",
   "description": "Closing costs in North Carolina explained for Triad buyers and sellers: who pays what, attorney closings, excise tax, due diligence fees, and avoiding surprises.",
   "primaryKeyword": "closing costs in north carolina",
   "category": "Buying",
@@ -16,7 +16,7 @@
     "how-much-house-can-i-afford-davidson-county"
   ],
   "datePublished": "2026-10-18",
-  "dateModified": "2026-12-10",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/selling-house-needs-repairs-nc/",
   "slug": "selling-house-needs-repairs-nc",
-  "title": "Selling a House As-Is in NC: Repair, List, or Sell Direct | Toby Russell",
+  "title": "Selling a House As-Is in NC | Toby Russell",
   "description": "Selling a house as-is in North Carolina? Compare listing in its current condition, making targeted repairs, or taking a direct offer by estimated net and timing.",
   "primaryKeyword": "selling a house as is in nc",
   "category": "Selling",
@@ -16,7 +16,7 @@
     "cleaning-out-house-before-selling"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-12-10",
+  "dateModified": "2026-12-31",
   "youtubeVideoId": "tehB4DNdy4o",
   "youtubeVideoTitle": "What to Fix (and Skip) Before Selling Your House",
   "editorialStatus": "reviewed",

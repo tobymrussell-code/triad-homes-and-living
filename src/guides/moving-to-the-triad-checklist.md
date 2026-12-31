@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/moving-to-the-triad-checklist/",
   "slug": "moving-to-the-triad-checklist",
-  "title": "Moving to the Triad NC: Month-by-Month Checklist | Toby Russell",
+  "title": "Moving to the Triad NC Checklist | Toby Russell",
   "description": "Moving to the Triad NC? A month-by-month relocation checklist for Davidson County and beyond: picking a town, budget, touring, logistics, and NC buying rules.",
   "primaryKeyword": "moving to the triad nc",
   "category": "Moving",
@@ -18,7 +18,7 @@
     "renting-vs-buying-davidson-county"
   ],
   "datePublished": "2026-10-29",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

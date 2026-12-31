@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/moving-from-florida-to-north-carolina/",
   "slug": "moving-from-florida-to-north-carolina",
-  "title": "Moving From Florida to North Carolina: What to Know | Toby Russell",
+  "title": "Moving From Florida to North Carolina | Toby Russell",
   "description": "Moving from Florida to North Carolina? What changes: seasons, taxes, buyer-beware rules, due diligence money, inspections, and picking a Triad town.",
   "primaryKeyword": "moving from florida to north carolina",
   "category": "Moving",
@@ -16,7 +16,7 @@
     "north-carolina-buyer-beware"
   ],
   "datePublished": "2023-07-30",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

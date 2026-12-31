@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/sell-before-you-buy-nc/",
   "slug": "sell-before-you-buy-nc",
-  "title": "Sell and Buy at the Same Time in the Triad, NC | Toby Russell",
+  "title": "Sell and Buy at the Same Time in Triad NC | Toby Russell",
   "h1": "How to Sell and Buy a House at the Same Time in the Triad, NC",
   "description": "Sell and buy at the same time in the NC Triad: sell first, buy first, or overlap the dates, and what the contract does not make contingent.",
   "primaryKeyword": "how to buy a house before selling yours",
@@ -11,7 +11,7 @@
   "areas": ["davidson-county-nc"],
   "relatedGuides": ["due-diligence-fees-nc", "selling-house-with-mortgage-nc", "seller-net-proceeds-triad-nc", "pricing-triad-home"],
   "datePublished": "2026-10-13",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-31",
   "editorialStatus": "needs-toby-review",
   "faq": [
     {

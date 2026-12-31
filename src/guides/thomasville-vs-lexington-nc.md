@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/thomasville-vs-lexington-nc/",
   "slug": "thomasville-vs-lexington-nc",
-  "title": "Thomasville vs Lexington NC: Taxes, Commutes, Services (2026)",
+  "title": "Thomasville vs Lexington NC: Taxes and Commutes",
   "h1": "Thomasville vs Lexington, NC: How to Compare Taxes, Commutes and Services Before You Buy",
   "description": "Compare Thomasville and Lexington, NC using the 2026 Davidson County tax rates, commute corridors and city services, with a checklist for comparing actual addresses.",
   "primaryKeyword": "thomasville vs lexington nc",
@@ -11,7 +11,7 @@
   "areas": ["thomasville-nc", "lexington-nc"],
   "relatedGuides": ["moving-to-thomasville-nc", "moving-to-lexington-nc", "triad-commute-map", "buying-triad-home-from-out-of-state"],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-31",
   "editorialStatus": "needs-toby-review",
   "faq": [
     {
@@ -66,7 +66,7 @@ All rates in this table are per $100 of assessed value for the 2026 tax year, fi
 |---|---|---|---|
 | Davidson County | $0.54 | $0.54 | [Tentative 2026 district list](https://www.co.davidson.nc.us/DocumentCenter/View/14070/2026-TENATIVE-TAX-RATES) and the [adopted FY2026-27 budget ordinance](https://www.agendasuite.org/iip/davidson/file/getfile/80500) |
 | City of Thomasville | $0.62 | n/a | Tentative list and the [city's June 26, 2026 budget announcement](https://www.thomasville-nc.gov/news_detail_T30_R233.php) (62 cents) |
-| City of Lexington | n/a | $0.65, tentative | Tentative list and [Lexington's property tax page](https://www.lexingtonnc.gov/?navid=617) |
+| City of Lexington | n/a | $0.65, tentative | Tentative list and [Lexington's property tax page](https://www.lexingtonnc.gov/government/taxes-fees/property-tax-questions) |
 | City schools supplement, only inside that city school district | $0.19, Thomasville City Schools | $0.12, Lexington City Schools | Tentative list, the budget ordinance ($0.12 Lexington schools), Lexington's tax page, and Thomasville's announcement (19 cents) |
 | Lexington Uptown special tax district, only parcels inside it | n/a | $0.20 | Lexington's property tax page |
 | Combined, inside city limits and inside the city school district, before fire and other districts | $1.35 | $1.31, tentative because it includes the tentative city rate | Sum of the rows above, not a quoted bill |

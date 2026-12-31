@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/negotiating-real-estate-nc/",
   "slug": "negotiating-real-estate-nc",
-  "title": "Real Estate Negotiation Tips for NC Buyers and Sellers | Toby Russell",
+  "title": "Real Estate Negotiation Tips in NC | Toby Russell",
   "description": "Practical real estate negotiation tips for North Carolina buyers and sellers: due diligence money, repair requests, closing costs, and when to walk away.",
   "primaryKeyword": "real estate negotiation tips north carolina",
   "category": "Buying",
@@ -16,7 +16,7 @@
     "pricing-triad-home"
   ],
   "datePublished": "2024-12-03",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

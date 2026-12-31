@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/renting-vs-buying-davidson-county/",
   "slug": "renting-vs-buying-davidson-county",
-  "title": "Renting vs Buying in Davidson County NC: How to Decide | Toby Russell",
+  "title": "Renting vs Buying in Davidson County NC | Toby Russell",
   "description": "Renting vs buying in Davidson County NC: how long you'll stay, the full cost of owning, financial readiness, and when renting first makes sense for relocation.",
   "primaryKeyword": "renting vs buying davidson county",
   "category": "Buying",
@@ -16,7 +16,7 @@
     "moving-to-thomasville-nc"
   ],
   "datePublished": "2026-10-20",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

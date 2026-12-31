@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/due-diligence-fees-nc/",
   "slug": "due-diligence-fees-nc",
-  "title": "Due Diligence Fee vs Earnest Money in NC (2026) | Toby Russell",
+  "title": "Due Diligence Fee vs Earnest Money in NC | Toby Russell",
   "h1": "Due Diligence Fee vs Earnest Money in North Carolina: Who Gets Paid and What You Can Get Back",
   "description": "Due diligence fee vs earnest money in North Carolina: who gets paid, what is refundable, what changed in the 2026 contract, and when to call your attorney.",
   "primaryKeyword": "earnest money vs due diligence",
@@ -11,7 +11,7 @@
   "areas": ["thomasville-nc", "lexington-nc"],
   "relatedGuides": ["buying-home-north-carolina", "north-carolina-buyer-beware", "home-inspection-north-carolina", "closing-costs-north-carolina"],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-31",
   "editorialStatus": "needs-toby-review",
   "faq": [
     {
@@ -152,4 +152,4 @@ Writing an offer on a home in Thomasville, Lexington, or anywhere in Davidson Co
 
 This is general information, not legal advice. Your signed contract and addenda control, and an NC real estate attorney should review them.
 
-More on the [Offer to Purchase and Contract](https://www.ncrealtors.org/wp-content/uploads/formslist.pdf) is on the NC REALTORS forms list. The [NCREC consumer publications](https://www.ncrec.gov/Publications/Publications) page is the place to start for the Commission's own brochures.
+More on the [Offer to Purchase and Contract](https://www.ncrealtors.org/wp-content/uploads/formslist.pdf) is on the NC REALTORS forms list. The [NCREC consumer publications](https://www.ncrec.gov/Publications/Pubs) page is the place to start for the Commission's own brochures.

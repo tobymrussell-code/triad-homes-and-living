@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/usda-loans-davidson-county-nc/",
   "slug": "usda-loans-davidson-county-nc",
-  "title": "USDA Loans in Davidson County NC: A Plain-English Guide | Toby Russell",
+  "title": "USDA Loans in Davidson County NC | Toby Russell",
   "description": "Thinking about USDA loans in Davidson County NC? Learn how address eligibility, income limits, and property condition work for Welcome, Wallburg, and rural homes.",
   "primaryKeyword": "usda loans in davidson county nc",
   "category": "Buying",
@@ -19,7 +19,7 @@
     "selling-well-septic-davidson-county"
   ],
   "datePublished": "2026-11-01",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "starter-draft",
   "faq": [
     {
