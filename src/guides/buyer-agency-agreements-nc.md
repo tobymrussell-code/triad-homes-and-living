@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/buyer-agency-agreements-nc/",
   "slug": "buyer-agency-agreements-nc",
-  "title": "Buyer Agency Agreements in NC: How Agents Get Paid | Toby Russell",
+  "title": "Buyer Agency Agreements in NC | Toby Russell",
   "description": "Review North Carolina buyer agency agreements before your Triad NC home search. Ask about representation, services, compensation, term, and ending an agreement.",
   "primaryKeyword": "buyer agency agreements in nc",
   "category": "Buying",
@@ -16,7 +16,7 @@
     "due-diligence-fees-nc"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-12-10",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {
@@ -63,7 +63,7 @@ Read the term, termination, and any protection provisions before signing. Ask ho
 
 ## Where can you read more about agency?
 
-Review the [NCREC agency disclosure update](https://bulletins.ncrec.gov/working-with-real-estate-agents-disclosure-update/) and the Commission’s [consumer publications](https://www.ncrec.gov/Publications/Publications). Use the current documents your broker provides for your transaction.
+Review the [NCREC agency disclosure update](https://bulletins.ncrec.gov/working-with-real-estate-agents-disclosure-update/) and the Commission’s [consumer publications](https://www.ncrec.gov/Publications/Pubs). Use the current documents your broker provides for your transaction.
 
 ## Practical questions for a Triad buyer
 

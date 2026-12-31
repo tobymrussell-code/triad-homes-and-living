@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/moving-to-lexington-nc/",
   "slug": "moving-to-lexington-nc",
-  "title": "Moving to Lexington NC: A Local's Honest Guide | Toby Russell",
+  "title": "Moving to Lexington NC: A Local Guide | Toby Russell",
   "description": "Moving to Lexington, NC? Get a local buyer’s guide to commute times, neighborhoods, groceries, barbecue, High Rock Lake, day trips, and home-buying checks.",
   "primaryKeyword": "moving to lexington nc",
   "category": "Moving",
@@ -17,7 +17,7 @@
     "new-construction-near-lexington-nc"
   ],
   "datePublished": "2026-10-12",
-  "dateModified": "2026-11-06",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {
@@ -330,7 +330,7 @@ Here’s where I’d start when you want a change of scenery. The times below us
 | --- | --- |
 | **[NC Transportation Museum, Spencer](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=1+Samuel+Spencer+Dr%2C+Spencer%2C+NC+28159&travelmode=driving) · 25 min** | See locomotives, rail equipment, and the historic roundhouse. Use the visitor lot near Barber Junction. Train rides and special events have their own schedules. [Directions and parking](https://www.nctransportationmuseum.org/directions-parking/) |
 | **[Old Salem, Winston-Salem](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=900+Old+Salem+Rd%2C+Winston+Salem%2C+NC+27101&travelmode=driving) · 28 min** | Walk the historic streets and plan around the hours of the buildings you want to enter. Start at the visitor center at [900 Old Salem Rd.](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=900+Old+Salem+Rd%2C+Winston+Salem%2C+NC+27101&travelmode=driving) [Visitor center](https://www.oldsalem.org/architecture/) · [Tickets and hours](https://www.oldsalem.org/ticket-information/) |
-| **[Kaleideum, Winston-Salem](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=120+W+3rd+St%2C+Winston+Salem%2C+NC+27101&travelmode=driving) · 30 min** | An interactive museum with a digital dome. An option when the weather turns. Check the Liberty Plaza parking information and the hours for the day you’re going. [Plan a visit](https://kaleideum.org/hours-admission/) |
+| **[Kaleideum, Winston-Salem](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=120+W+3rd+St%2C+Winston+Salem%2C+NC+27101&travelmode=driving) · 30 min** | An interactive museum with a digital dome. An option when the weather turns. Check the Liberty Plaza parking information and the hours for the day you’re going. [Plan a visit](https://kaleideum.org/hours-and-admission/) |
 | **[High Point City Lake Park, Jamestown](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=602+W+Main+St%2C+Jamestown%2C+NC+27282&travelmode=driving) · 31 min** | A lake outing with a playground and seasonal recreation options. Use [602 W. Main St. in Jamestown](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=602+W+Main+St%2C+Jamestown%2C+NC+27282&travelmode=driving) and check which attractions are operating. [City Lake Park](https://www.highpointnc.gov/CityLakePark) |
 | **[Denton FarmPark](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=1072+Cranford+Rd%2C+Denton%2C+NC+27239&travelmode=driving) · 35 min** | Go for a scheduled event at [1072 Cranford Rd.](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=1072+Cranford+Rd%2C+Denton%2C+NC+27239&travelmode=driving) The park has a railroad and historic buildings. Check the event calendar before heading out. [Denton FarmPark events](https://dentonfarmpark.com/events/) |
 | **[Tanglewood Park, Clemmons](https://www.google.com/maps/dir/?api=1&origin=2+N+Main+St%2C+Lexington%2C+NC+27292&destination=4061+Clemmons+Rd%2C+Clemmons%2C+NC+27012&travelmode=driving) · 36 min** | Go for trails, outdoor recreation, or a seasonal event. The park entrance is on Clemmons Road. Check gate hours and any admission or event fees. [Tanglewood Park](https://www.forsyth.cc/parks/tanglewood/) |

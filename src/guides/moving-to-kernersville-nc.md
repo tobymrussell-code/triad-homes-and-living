@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/moving-to-kernersville-nc/",
   "slug": "moving-to-kernersville-nc",
-  "title": "Moving to Kernersville NC: What to Check First | Toby Russell",
+  "title": "Moving to Kernersville NC | Toby Russell",
   "description": "Moving to Kernersville NC? Check your daily routes, town limits, utilities, the lot, and due diligence items, and compare nearby Triad towns before you buy.",
   "primaryKeyword": "moving to kernersville nc",
   "category": "Moving",
@@ -17,7 +17,7 @@
     "buying-home-with-hoa-nc"
   ],
   "datePublished": "2026-07-11",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

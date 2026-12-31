@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/how-much-house-can-i-afford-davidson-county/",
   "slug": "how-much-house-can-i-afford-davidson-county",
-  "title": "How Much House Can I Afford in Davidson County NC? | Toby Russell",
+  "title": "How Much House Can I Afford? Davidson County",
   "description": "A plain-English guide to how much house you can afford in Davidson County NC: approval vs comfort, the 28/36 rule, property taxes, and costs buyers forget.",
   "primaryKeyword": "how much house can i afford davidson county",
   "category": "Buying",
@@ -18,7 +18,7 @@
     "usda-loans-davidson-county-nc"
   ],
   "datePublished": "2026-10-28",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

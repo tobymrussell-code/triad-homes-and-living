@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/seller-net-proceeds-triad-nc/",
   "slug": "seller-net-proceeds-triad-nc",
-  "title": "Seller Net Proceeds in NC: What You Keep When You Sell | Toby Russell",
+  "title": "Seller Net Proceeds in NC | Toby Russell",
   "h1": "Seller Net Proceeds in North Carolina: What You Actually Keep When You Sell in the Triad",
   "description": "What you keep when you sell a North Carolina home: payoff, compensation, the excise tax of $1 per $500, and costs that still need your own quotes.",
   "primaryKeyword": "seller net sheet",
@@ -11,7 +11,7 @@
   "areas": ["davidson-county-nc", "thomasville-nc", "lexington-nc"],
   "relatedGuides": ["selling-house-with-mortgage-nc", "closing-costs-north-carolina", "pricing-triad-home", "sell-before-you-buy-nc"],
   "datePublished": "2026-12-11",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-31",
   "editorialStatus": "needs-toby-review",
   "faq": [
     {

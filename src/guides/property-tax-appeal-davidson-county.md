@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/property-tax-appeal-davidson-county/",
   "slug": "property-tax-appeal-davidson-county",
-  "title": "How to Appeal Your Property Tax Value in Davidson County NC | Toby Russell",
+  "title": "Property Tax Appeal in Davidson County NC | Toby Russell",
   "description": "How property tax revaluations and appeals work in Davidson and Guilford County NC: informal review, Board of Equalization and Review, and evidence that helps.",
   "primaryKeyword": "property tax appeal davidson county nc",
   "category": "Selling",
@@ -17,7 +17,7 @@
     "how-much-house-can-i-afford-davidson-county"
   ],
   "datePublished": "2026-03-25",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {

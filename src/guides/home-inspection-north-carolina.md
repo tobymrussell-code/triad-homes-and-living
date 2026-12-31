@@ -3,7 +3,7 @@
   "layout": "guide.njk",
   "permalink": "/guides/home-inspection-north-carolina/",
   "slug": "home-inspection-north-carolina",
-  "title": "Home Inspection in North Carolina: A Buyer's Guide | Toby Russell",
+  "title": "Home Inspection in North Carolina | Toby Russell",
   "description": "How a home inspection works in North Carolina: buyer-beware, timing inside due diligence, repair requests, new construction, and well and septic checks.",
   "primaryKeyword": "home inspection in north carolina",
   "category": "Buying",
@@ -16,7 +16,7 @@
     "buying-well-septic-davidson-county"
   ],
   "datePublished": "2026-10-15",
-  "dateModified": "2026-12-10",
+  "dateModified": "2026-12-31",
   "editorialStatus": "reviewed",
   "faq": [
     {
