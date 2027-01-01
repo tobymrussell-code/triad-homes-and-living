@@ -34,11 +34,12 @@ document.querySelectorAll('[data-review-carousel]').forEach(carousel=>{const tra
  document.addEventListener('click',event=>{
   const link=event.target.closest('a[href]');if(!link)return;
   const href=link.getAttribute('href')||'',label=(link.textContent||'').trim().toLowerCase();
+  const localPath=href.startsWith('/')&&!href.startsWith('//')?href.split(/[?#]/)[0]:null;
   if(href.startsWith('tel:'))track('phone_click',{page_path:location.pathname});
   else if(href.startsWith('sms:'))track('text_click',{page_path:location.pathname});
-  else if(label.includes('valuation'))track('valuation_click',{page_path:location.pathname});
+  else if(localPath==='/home-value/'||label.includes('valuation'))track('valuation_click',{page_path:location.pathname});
   else if(label.includes('market report'))track('market_report_click',{page_path:location.pathname});
-  else if(label.includes('search')&&(/\/search\//.test(href)||link.classList.contains('button')))track('property_search_click',{page_path:location.pathname});
+  else if(localPath==='/search/'||(label.includes('search')&&(/\/search\//.test(href)||link.classList.contains('button'))))track('property_search_click',{page_path:location.pathname});
  },true);
 
  // General HubSpot lead tracking (specialized landing pages own their analytics).

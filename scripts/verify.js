@@ -59,6 +59,16 @@ assert(sitemap.startsWith('<?xml')&&sitemap.includes(`<loc>${site.origin}/</loc>
  const source=fs.readFileSync('src/assets/app.js','utf8');
  const start=source.indexOf('// General HubSpot lead tracking');
  assert(start>=0,'Lead tracking block missing');
+ const clickStart=source.indexOf(" document.addEventListener('click',event=>{");
+ assert(clickStart>=0,'Click tracking block missing');
+ let clickHandler;const clickEvents=[];
+ vm.runInNewContext(source.slice(clickStart,start),{
+  document:{addEventListener:(name,fn)=>{clickHandler=fn;}},
+  location:{pathname:'/'},track:event=>clickEvents.push(event)
+ });
+ const click=(href,label,button=false)=>clickHandler({target:{closest:()=>({getAttribute:()=>href,textContent:label,classList:{contains:()=>button}})}});
+ click('/home-value/','Home-value review');click('/search/','Browse properties');click('https://example.com/listings','Search homes',true);click('/guides/','Browse guides');
+ assert.deepEqual(clickEvents,['valuation_click','property_search_click','property_search_click'],'Track internal valuation and property search CTAs by their actual routes');
  const leadSource=source.slice(start,source.lastIndexOf('})();'));
  const general='87a347c6-6db2-4e54-8680-6f7a938a85af', valuation='913e3a91-8da1-4a52-9a4a-fda0af21f6d0';
  const simulate=({embedded=general,consent='accepted',specialized=false}={})=>{

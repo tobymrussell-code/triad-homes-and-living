@@ -92,3 +92,7 @@ jobs:
           check_page "/sitemap.xml" 'https://triadhomesandliving.com/'
           check_page "/robots.txt" 'https://triadhomesandliving.com/sitemap.xml'
           check_page "/guides/selling-house-needs-repairs-nc/" 'youtube-nocookie.com/embed/tehB4DNdy4o'
+          check_page "/assets/app.js" "service:'seller_valuation'"
+          echo "Checking approved buyer-search destination (read-only)"
+          search_url="$(node -p "require('./config/brokerage').homeSearchUrl")"
+          curl -sS -L --max-redirs 5 --connect-timeout 8 --max-time 20 -o /dev/null -w 'buyer-search final=%{url_effective} status=%{http_code} redirects=%{num_redirects}\n' "$search_url" || echo "Buyer-search destination could not be verified"
