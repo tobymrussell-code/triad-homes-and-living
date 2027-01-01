@@ -91,4 +91,4 @@ jobs:
           check_page "/blog/" 'rel="canonical" href="https://triadhomesandliving.com/blog/"'
           check_page "/sitemap.xml" 'https://triadhomesandliving.com/'
           check_page "/robots.txt" 'https://triadhomesandliving.com/sitemap.xml'
-          check_page "/guides/fix-up-house-before-selling/" 'youtube-nocookie.com/embed/tehB4DNdy4o'
+          check_page "/guides/selling-house-needs-repairs-nc/" 'youtube-nocookie.com/embed/tehB4DNdy4o'

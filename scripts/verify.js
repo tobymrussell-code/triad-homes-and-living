@@ -76,7 +76,7 @@ assert(sitemap.startsWith('<?xml')&&sitemap.includes(`<loc>${site.origin}/</loc>
  for(const settings of [{consent:'rejected'},{specialized:true},{embedded:valuation}]){const t=simulate(settings);t.modern(general);t.legacy(general);assert.equal(t.events.length,0,'Do not count an excluded, unconsented or non-embedded form');}
  const invalid=simulate();invalid.legacy(general,'https://example.com');invalid.legacy(general,'https://forms.hsforms.com','onFormSubmit');invalid.modern('unknown');assert.equal(invalid.events.length,0,'Ignore untrusted, incomplete or unknown events');
  const videoId='tehB4DNdy4o';
- const sellerGuideHtml=fs.readFileSync('dist/guides/fix-up-house-before-selling/index.html','utf8');
+ const sellerGuideHtml=fs.readFileSync('dist/guides/selling-house-needs-repairs-nc/index.html','utf8');
  assert.equal((sellerGuideHtml.match(new RegExp('youtube-nocookie\\.com/embed/'+videoId,'g'))||[]).length,1,'Seller guide must have exactly one matching video embed');
  assert.equal(c.guides().filter(g=>g.youtubeVideoId===videoId).length,1,'Avoid duplicate guide video embeds');
 }
