@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{drain,findPhotoByAddress} from './worker.mjs';
 import {reviewSummary,planPage} from './views.mjs';
-import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery,chainLabel,chooseBranches} from './engine.mjs';
+import {generatePlan,locate,localBounds,tightBounds,placeLookupKey,preferNearestPlace,chainQuery,chainLabel,chooseBranches,routeStaysDirect,normalizeLiveHome,pickSpreadHomes,keepClosestDrives} from './engine.mjs';
 import {ORIGIN,LEGACY_ORIGIN,fields,eligible,rankAndChoose,approvalProblems,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,PREAPPROVAL_FIELD,PREAPPROVED,LENDER_FIELD,LEGACY_HOME_SEARCH,BUDGET_FIELD,BEDROOM_FIELD,SEARCH_START,buyer,cleanInput,displayName,displayPlace,openingLine,buyerFacingUrl,parsePlaces,withNamedStops,cityUndecided,choosePlanAreas,areaFitReason,cleanShortlist,listingPhoto,extractListingPhoto,cardImageUrl,priceBand,inPriceBand,photoFromListingHtml} from './core.mjs';
 class D1 {
  constructor(){this.db=new DatabaseSync(':memory:');this.db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));}
@@ -111,7 +111,10 @@ test('private access, approval and durable delivery through normal APIs',async()
   assert.match(guideOnly,/Drive to work/);
   assert.match(guideOnly,/Food Lion/);
   assert.match(guideOnly,/Best-fit areas/);
-  assert.match(guideOnly,/No reference home on file/);
+  assert.match(guideOnly,/Nothing on this page meets every item you named/);
+  assert.match(guideOnly,/Talk to Toby/);
+  assert.doesNotMatch(guideOnly,/reference home on file/i);
+  assert.doesNotMatch(guideOnly,/Toby checks these/i);
   assert.doesNotMatch(guideOnly,/Thomasville/);
   assert.doesNotMatch(guideOnly,/High Point/);
   assert.doesNotMatch(guideOnly,/Locations worth a closer look/);
@@ -400,9 +403,28 @@ test('listing pages yield their main photo and portal images stay off the card',
   {lat:36.12,lon:-80.08,label:'Home Depot, Kernersville'},
   {lat:36.11,lon:-80.09,label:'Home Depot, Kernersville east'}
  ],'Home Depot',[{lat:36.09,lon:-80.25}],{type:'LineString',coordinates:[[-80.25,36.09],[-80.07,36.12]]},3);
- assert.equal(branches.length,3);
- assert.ok(branches.some(branch=>/Winston-Salem/.test(branch.label)));
- assert.ok(branches.every(branch=>!/Greensboro/.test(branch.label)));
+ assert.deepEqual(branches.map(branch=>branch.label),['Home Depot, Winston-Salem']);
+ assert.equal(routeStaysDirect({lat:36.1,lon:-80.24},{lat:36.12,lon:-80.31},{type:'LineString',coordinates:[[-80.24,36.1],[-80.28,36.11],[-80.31,36.12]]},6),true);
+ assert.equal(routeStaysDirect({lat:36.1,lon:-80.24},{lat:36.12,lon:-80.31},{type:'LineString',coordinates:[[-80.24,36.1],[-80.24,35.95],[-80.35,35.95],[-80.31,36.12]]},14),false);
+ const live=normalizeLiveHome({address:'220 Carter Circle',city:'Winston-Salem',zip:'27106',price:347500,beds:3,baths:2,acreage:1.22,footage:1601,location:[-80.3085,36.1212],mlsid:'1239843',image_urls:['https://d36xftgacqn2p.cloudfront.net/listingphotos104/1239843-1.jpg']});
+ assert.equal(live.photo.endsWith('1239843-1.jpg'),true);
+ assert.equal(eligible(live,{budget:350000,beds:3,home:'Existing single-family home',yard:'A good-sized yard',city:'Winston-Salem'}),true);
+ const spread=pickSpreadHomes([
+  {city:'Winston-Salem',lat:36.12,lon:-80.31,price:347500,workRoute:{minutes:26}},
+  {city:'Winston-Salem',lat:36.121,lon:-80.309,price:340000,workRoute:{minutes:20}},
+  {city:'Kernersville',lat:36.12,lon:-80.08,price:331000,workRoute:{minutes:8}}
+ ],{city:'Winston-Salem'});
+ assert.equal(spread.length,1);
+ assert.equal(spread[0].city,'Winston-Salem');
+ const clustered=pickSpreadHomes([
+  {city:'Winston-Salem',lat:36.15,lon:-80.15,price:354900,workRoute:{minutes:12}},
+  {city:'Winston-Salem',lat:36.155,lon:-80.19,price:335000,workRoute:{minutes:14}},
+  {city:'Winston-Salem',lat:36.06,lon:-80.14,price:334900,workRoute:{minutes:14}},
+  {city:'Winston-Salem',lat:36.10,lon:-80.34,price:347500,workRoute:{minutes:26}}
+ ],{city:'Winston-Salem',priority:'A shorter drive to work'});
+ assert.equal(clustered.length,2);
+ assert.ok(clustered.every(home=>home.lat>36.14));
+ assert.deepEqual(keepClosestDrives([{minutes:14,miles:7.1,label:'near'},{minutes:14,miles:7.3,label:'also near'},{minutes:16,miles:8.1,label:'across town'}],3).map(item=>item.label),['near','also near']);
  const bandPage=await planPage({id:'f'.repeat(64),status:'SENT',data:JSON.stringify({...sample,firstname:'jimmy',buyer_guide__area_of_interest:'Winston-Salem',[BUDGET_FIELD]:'350000',buyer_guide___everyday_places:'Starbuscks\nhome depot',move_plan_shortlist:[{address:'2705 Midpines Dr, Winston-Salem, NC 27127',price:285000,features:'3 bedrooms',notes:'',url:'https://www.zillow.com/homedetails/secret',lat:36.06,lon:-80.22},{address:'320 Example Rd, Winston-Salem, NC',price:320000,features:'3 bedrooms',notes:'',url:'https://triadhomesandliving.com/search/',lat:36.08,lon:-80.24,photo:'https://d36xftgacqn2p.cloudfront.net/listingphotos104/1239152-1.jpg'}]}),plan:JSON.stringify({welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville'},homePins:[],tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem'},commute:{miles:10,minutes:16,path:{type:'LineString',coordinates:[[-80.24,36.1],[-80.07,36.12]]}},destinations:[{kind:'place',name:'home depot',input:'home depot',lat:36.1,lon:-80.22,label:'Home Depot, Winston-Salem',miles:4.2,minutes:9,branches:[{lat:36.1,lon:-80.22,label:'Home Depot, Winston-Salem',miles:4.2,minutes:9,path:{type:'LineString',coordinates:[[-80.24,36.1],[-80.22,36.1]]}},{lat:36.12,lon:-80.08,label:'Home Depot, Kernersville',miles:2.1,minutes:5,path:{type:'LineString',coordinates:[[-80.24,36.1],[-80.08,36.12]]}}]}]}})}).text();
  assert.doesNotMatch(bandPage,/2705 Midpines/);
  assert.doesNotMatch(bandPage,/\$285,000/);
@@ -410,6 +432,9 @@ test('listing pages yield their main photo and portal images stay off the card',
  assert.match(bandPage,/\$300,000 to \$365,750/);
  assert.match(bandPage,/listing-photo\?img=/);
  assert.match(bandPage,/2 nearby/);
+ const namedStops=await planPage({id:'9'.repeat(64),status:'SENT',data:JSON.stringify({...sample,buyer_guide___everyday_places:'harristeeter'}),plan:JSON.stringify({welcome:'Here is your plan.',areas:[],work:{lat:36.12,lon:-80.07,label:'Kernersville'},tripGuide:{originKind:'work',origin:{lat:36.12,lon:-80.07,label:'Kernersville'},search:{lat:36.1,lon:-80.24,label:'Winston-Salem'},commute:{miles:10,minutes:16},destinations:[{kind:'place',name:'harristeeter',input:'harristeeter',lat:36.12,lon:-80.31,label:'Harris Teeter, Whitaker Road',miles:1,minutes:3}]}})}).text();
+ assert.match(namedStops,/Harris Teeter/);
+ assert.doesNotMatch(namedStops,/harristeeter/);
  assert.match(bandPage,/Map legend/);
  assert.doesNotMatch(bandPage,/zillow/i);
  assert.ok(bandPage.indexOf('id="costs"')<bandPage.indexOf('Homes that match now'));

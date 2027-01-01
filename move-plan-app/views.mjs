@@ -1,4 +1,5 @@
 import {fields,GUIDE,OWNER,buyer,PREAPPROVED,PREAPPROVAL_FIELD,LENDER_FIELD,LEGACY_HOME_SEARCH,CONTACT_CONSENT,CONTACT_CONSENT_TEXT,BUDGET_FIELD,BUDGET_MIN,BUDGET_MAX,BUDGET_STEP,BUDGET_UNDER,BUDGET_OVER,BUDGET_UNSURE,BEDROOM_FIELD,SEARCH_START,cityKey,displayName,displayPlace,openingLine,buyerFacingUrl,buyerSearchUrl,withNamedStops,UNPINNED,cityUndecided,cardImageUrl,priceBand,inPriceBand} from './core.mjs';
+import {chainLabel} from './engine.mjs';
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeURL=url=>typeof url==='string'&&/^https:\/\//.test(url)?esc(url):GUIDE;
 const link=(url,label)=>`<a href="${safeURL(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
@@ -27,9 +28,9 @@ export function page(title,body,status=200){return new Response(`<!doctype html>
 .plan-hero{display:grid;grid-template-columns:96px minmax(0,1fr);gap:22px;align-items:center;margin-bottom:8px}.plan-hero img{width:96px;height:96px;object-fit:cover;border-radius:50%}.plan-hero h1{margin:0 0 8px}.criteria{margin:0;max-width:68ch}.welcome{max-width:68ch;margin:12px 0 0}.fine-print{font-size:12px;line-height:1.45;color:var(--muted)}
 .journey-summary{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding:14px 18px;background:#edf3fc;border-left:4px solid #2357b5;border-radius:5px}.journey-summary p{margin:0}.journey-summary strong{font-size:1.65rem;line-height:1.25;color:var(--navy)}
 .travel-distances th,.travel-distances td{vertical-align:top}.travel-distances small{display:block;color:var(--muted);font-weight:normal}
-#plan-map .marker{padding:0;margin:0;border:2px solid white;box-shadow:0 2px 7px #10234166}
+#plan-map .marker-wrap{width:0;height:0;overflow:visible}#plan-map .marker-wrap .marker{position:absolute;left:0;top:0}#plan-map .marker{padding:0;margin:0;border:2px solid white;box-shadow:0 2px 7px #10234166}
 .map-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
-.map-toolbar button{width:auto;min-height:44px;margin:0;padding:8px 12px;text-align:left;border:1px solid var(--line);border-radius:999px;background:white;color:var(--navy);line-height:1.2}
+.map-toolbar button{width:auto;min-height:44px;margin:0;padding:8px 12px;text-align:left;border:1px solid var(--line);border-radius:999px;background:white;color:var(--navy);line-height:1.2;flex-direction:column;align-items:flex-start;gap:2px}
 .map-toolbar button strong,.map-toolbar button small{display:block}.map-toolbar button small{color:var(--muted);font-weight:500}
 .map-toolbar button[aria-pressed="true"]{background:#e6edf8;border-color:#5279a9}
 .map-stage{min-width:0}.map-stage #plan-map{height:min(68vh,520px);width:100%;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#eaece5}
@@ -48,7 +49,7 @@ export function page(title,body,status=200){return new Response(`<!doctype html>
 .talk-bar{display:none}
 @media(max-width:760px){.plan-hero{grid-template-columns:72px minmax(0,1fr);gap:14px}.plan-hero img{width:72px;height:72px}.map-stage #plan-map{height:300px}.talk-bar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--navy);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.talk-bar .button{width:100%;background:white;color:var(--navy);border-color:white}body:has(.talk-bar){padding-bottom:76px}}
 .map-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0;padding:0;list-style:none}.map-legend li{display:flex;align-items:center;gap:6px;font-size:14px}.map-legend i{width:12px;height:12px;border-radius:99px;display:inline-block}
-</style><script src="/app.js?v=20261214-buyer-fixes" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
+</style><script src="/app.js?v=20261214-empty-state" defer></script></head><body><header><div><strong>Toby Russell</strong><small>REALTOR® · TRIAD HOMES &amp; LIVING</small></div><a href="${GUIDE}">Read the Triad moving checklist ↗</a></header><main>${body}</main><footer>Toby Russell, REALTOR® · HomeSmart · NC License 305135 · <a href="https://triadhomesandliving.com/privacy/">Privacy</a> · <a href="mailto:${OWNER}">Email Toby</a></footer></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 function field([name,label,type,required=true],city){
  const places=name==='buyer_guide___everyday_places';
  const example='Starbucks, Home Depot, Harris Teeter, Publix';
@@ -84,9 +85,10 @@ function commuteFit(minutes,max){
 function tripSummary(trip,work,maxCommute){
  if(!trip)return '';
  const comparison=commuteFit(trip.commute?.minutes,maxCommute);
+ const start=trip.commute?.from==='home'&&Number.isFinite(Number(trip.commute?.lat))?trip.commute:trip.search;
  return `<div class="journey-summary">
-  <div><p class="note">SEARCH AREA TO WORK</p><strong>${estimate(trip.commute)}</strong>${comparison?`<p>${esc(comparison)}</p>`:''}</div>
-  ${trip.search&&work?link(directions(trip.search,work),'Open driving directions'):''}
+  <div><p class="note">${trip.commute?.from==='home'?'SELECTED HOME TO WORK':'SEARCH AREA TO WORK'}</p><strong>${estimate(trip.commute)}</strong>${comparison?`<p>${esc(comparison)}</p>`:''}</div>
+  ${start&&work?link(directions(start,work),'Open driving directions'):''}
  </div>`;
 }
 function branchLines(place){
@@ -96,15 +98,20 @@ function branchLines(place){
 }
 function tripDetails(trip){
  if(!trip)return '';
- const originLabel=trip.originKind==='search'?'Your search starting point':'Your workplace';
- const rows=(trip.destinations||[]).filter(p=>!(p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat))))).map(p=>{
+ const fromHome=(trip.destinations||[]).some(p=>(p.branches||[]).some(branch=>Number.isFinite(Number(branch?.from?.lat))));
+ const originLabel=fromHome?'the nearest home on this plan':trip.originKind==='search'?'your search starting point':'your workplace';
+ const rows=(trip.destinations||[]).filter(p=>!(p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat)))||(p.kind==='city'&&!(p.miles>0.5)))).map(p=>{
   const note=p.kind==='city'?'Approximate city center':p.label;
-  const mapLink=trip.origin&&Number.isFinite(Number(p.lat))?link(directions(trip.origin,p),'Directions'):'—';
+  const start=(p.branches||[]).find(branch=>Number.isFinite(Number(branch?.from?.lat)))?.from||trip.origin;
+  const mapLink=start&&Number.isFinite(Number(p.lat))?link(directions(start,p),'Directions'):'—';
   const drive=branchLines(p)||estimate(p);
-  return `<tr><th scope="row">${esc(displayPlace(p.name))}<small>${esc(note)}</small></th><td>${drive}</td><td>${mapLink}</td></tr>`;
+  return `<tr><th scope="row">${esc(placeTitle(p))}<small>${esc(note)}</small></th><td>${drive}</td><td>${mapLink}</td></tr>`;
  }).join('');
- return `<h3>Driving distances from ${originLabel.toLowerCase()}</h3><p class="note">${esc(trip.origin?.label||'Awaiting location match')}</p>
+ return `<h3>Driving distances from ${originLabel}</h3><p class="note">${esc(fromHome?(trip.commute?.address||'The closest home on this plan'):(trip.origin?.label||'Awaiting location match'))}</p>
  ${rows?`<div class="table-wrap"><table class="travel-distances"><thead><tr><th scope="col">Destination</th><th scope="col">Drive estimate</th><th scope="col">Map link</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>No comparison trips available yet.</p>'}`;
+}
+function placeTitle(place){
+ return chainLabel(place?.input||place?.name||'')||displayPlace(place?.name||place?.input||'');
 }
 function placeChipNote(place){
  const branches=(place.branches||[]).filter(branch=>Number.isFinite(branch?.minutes));
@@ -114,7 +121,8 @@ function placeChipNote(place){
 function mapOverview(plan,city,trip=plan.tripGuide){
  const option=(id,label,description='',active=false)=>`<button type="button" data-map-focus="${esc(id)}" aria-pressed="${active}"><strong>${esc(label)}</strong>${description?`<small>${esc(description)}</small>`:''}</button>`;
  const homes=plan.areas||[];
- const stops=(trip?.destinations||[]).map((p,i)=>(p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat))))?'':option('destination-'+i,displayPlace(p.name),placeChipNote(p))).join('');
+ const shownStop=p=>!(p.unmatched||(p.kind==='place'&&!Number.isFinite(Number(p.lat)))||(p.kind==='city'&&!(p.miles>0.5)));
+ const stops=(trip?.destinations||[]).map((p,i)=>shownStop(p)?option('destination-'+i,placeTitle(p),placeChipNote(p)):'').join('');
  return `<div class="map-toolbar" role="toolbar" aria-label="Choose what to show on the map">
  ${option('all','Show all locations','Homes, work, and places',true)}
  ${trip?.commute?option('commute','Drive to work',estimate(trip.commute)):''}
@@ -153,6 +161,7 @@ function relevantTrip(trip,buyerCity,areas){
  const allowed=new Set((areas||[]).map(a=>cityKey(a.city||'')));
  const home=cityKey(buyerCity||'');
  const destinations=(trip.destinations||[]).filter(d=>{
+  if(d.kind==='city'&&!(d.miles>0.5))return false;
   if(d.kind!=='city')return true;
   const key=cityKey(d.name||d.label||'');
   return key&&key!==home&&allowed.has(key);
@@ -162,9 +171,22 @@ function relevantTrip(trip,buyerCity,areas){
 function referenceBudget(area,b){
  if(!(area.price>0))return '';
  const facts=`${money(area.price)} · ${area.beds} bedrooms · ${area.acres} acres`;
- if(b.budget===null)return `${facts}. This is one reference home on file, not a price for the whole town.`;
+ if(b.budget===null)return `${facts}. This price is for this home, not for the whole town.`;
  if(area.price<=b.budget)return `${facts}. That is ${money(b.budget-area.price)} under your ${money(b.budget)} budget. One home’s price, not a town-wide average.`;
- return `${facts}. This reference home is above your ${money(b.budget)} budget, so Toby would treat it as a stretch.`;
+ return `${facts}. This home is above your ${money(b.budget)} budget, so it is a stretch against the maximum you named.`;
+}
+function searchGap(b){
+ const parts=[];
+ const band=priceBand(b.budget);
+ if(band)parts.push(`a price from ${money(band.min)} to ${money(band.max)}`);
+ else if(b.budget!=null)parts.push(budgetDescription(b).toLowerCase());
+ if(b.beds)parts.push(`${b.beds} or more bedrooms`);
+ if(b.home&&!String(b.home).startsWith('Open'))parts.push(String(b.home).toLowerCase());
+ if(b.yard&&!String(b.yard).startsWith('Open'))parts.push(String(b.yard).toLowerCase());
+ if(Number.isFinite(b.commute))parts.push(`a drive to work of about ${b.commute} minutes or less`);
+ const place=cityUndecided(b.city)?'the places that fit the rest of your answers':displayPlace(b.city);
+ const list=parts.length?`: ${parts.join(', ')}`:'';
+ return `Nothing on this page meets every item you named for ${place}${list}. A longer drive, a different yard, or a nearby town is what would bring more homes into view. That is about the criteria you gave. It is not a statement that the town has no homes for sale.`;
 }
 function matchingHomes(homes,budget){
  return (homes||[]).filter(home=>inPriceBand(home.price,budget));
@@ -178,7 +200,7 @@ function costSection(areas,homes,b){
  lines.push(`<li>Your budget: ${esc(budgetDescription(b))}.</li>`);
  if(band)lines.push(`<li>Homes on this page are chosen from ${money(band.min)} to ${money(band.max)}. That starts $50,000 under your maximum and goes to about 4.5% over it.</li>`);
  const span=prices=>`${money(Math.min(...prices))}${Math.max(...prices)===Math.min(...prices)?'':' – '+money(Math.max(...prices))}`;
- if(areaPrices.length)lines.push(`<li>Reference homes on file: ${span(areaPrices)}.</li>`);
+ if(areaPrices.length)lines.push(`<li>Homes compared above: ${span(areaPrices)}.</li>`);
  if(homePrices.length)lines.push(`<li>Homes selected for you: ${span(homePrices)}.</li>`);
  return `<section class="panel" id="costs"><h2>Costs to plan for</h2><p>These are the prices already in this plan. They are not a mortgage payment, a tax bill, or what every house in town costs.</p><ul>${lines.join('')}</ul></section>`;
 }
@@ -191,7 +213,7 @@ export function shortlistPage(lead){
  return page(`${name}’s homes`,`<section class="property-intro"><a href="/move-plan/${esc(lead.id)}">← Back to your Move Plan</a>
  <p class="eyebrow">TRIAD HOMES &amp; LIVING</p><h1>Your property shortlist</h1><p>Homes selected for your search in ${esc(town)}. ${esc(budgetDescription(b))} · ${esc(bedroomDescription(b))}.</p></section>
  ${lead.status==='DRAFT'?'<p class="warnings">DRAFT · Visible to Toby for review. The buyer’s link opens only after approval.</p>':''}
- ${cards?`<section class="property-list" aria-label="Selected homes">${cards}</section><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:`<div class="fit-card"><p>No homes have been added to this shortlist yet. When Toby approves listings, they show up here.</p><p><a class="button" href="${askToby('My home search · '+name,'Hi Toby, I would like to see homes that fit my Move Plan.\n')}">Ask Toby what is available</a></p></div>`}`);
+ ${cards?`<section class="property-list" aria-label="Selected homes">${cards}</section><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:`<div class="fit-card"><p>${esc(searchGap(b))}</p><p><a class="button" href="${askToby('My home search · '+name,'Hi Toby, I would like to see homes that fit my Move Plan.\n')}">Talk to Toby</a></p></div>`}`);
 }
 
 export function planPage(lead,city){
@@ -199,7 +221,7 @@ export function planPage(lead,city){
  const name=displayName(b.first),undecided=cityUndecided(b.city),town=undecided?'Still choosing an area':displayPlace(b.city);
  const shown=(p.areas||[]).slice(0,undecided?4:3);
  const extra=(p.areas||[]).length-shown.length;
- const savedHomes=data.move_plan_shortlist||[];
+ const savedHomes=(data.move_plan_shortlist||[]).length?data.move_plan_shortlist:(p.suggestedHomes||[]);
  const homes=matchingHomes(savedHomes,b.budget);
  const band=priceBand(b.budget);
  const trip=relevantTrip(withNamedStops(p.tripGuide,data.buyer_guide___everyday_places),b.city,p.areas||[]);
@@ -210,7 +232,7 @@ export function planPage(lead,city){
  const resources=city?.resources||[];
  const resourceBlock=resources.length||guide?`<section class="panel"><h2>Local resources for ${esc(displayPlace(city?.name||town))}</h2>${resources.length?`<ul>${resources.map(r=>`<li>${link(r.url,r.title)}</li>`).join('')}</ul>`:''}${guide}</section>`:'';
  const hasSecondary=shown.some(area=>area.group==='Also worth a look');
- const areaLede=undecided?'Ranked from your budget, drive time, and the stops you named. Each card is one reference home on file, not a price for the whole town.':hasSecondary?'Your city is listed first. One more area is included because a reference home there fits the budget, drive, or stops you named.':'';
+ const areaLede=undecided?'Ranked from your budget, drive time, and the stops you named. Each card is one home, not a price for the whole town.':hasSecondary?'Your city is listed first. One more area is included because a home there fits the budget, drive, or stops you named.':'';
  const areaCards=shown.map(a=>{
   const facts=[];
   if(a.reason)facts.push(a.reason);
@@ -231,26 +253,28 @@ export function planPage(lead,city){
   areas:shown.map(a=>({id:a.id,lat:a.lat,lon:a.lon,label:a.label,title:a.title,address:a.address,path:a.path})),
   homes:locatedHomes,
   work:pin(p.work),
-  places:(p.places||[]).filter(item=>!item?.unmatched&&Number.isFinite(Number(item?.lat))).map(pin),
+  places:(p.places||[]).filter(item=>!item?.unmatched&&Number.isFinite(Number(item?.lat))).map(item=>{const row=pin(item);if(row){row.name=placeTitle(item);delete row.input;}return row;}),
   alternatives:(p.alternatives||[]).map(pin),
   trip:trip?{...trip,origin:pin(trip.origin),search:pin(trip.search),destinations:(trip.destinations||[]).filter(item=>!item.unmatched&&Number.isFinite(Number(item.lat))).map(item=>{
    const row=pin(item)||{};
+   row.name=placeTitle(item);
+   delete row.input;
    row.unmatched=!!item.unmatched;
-   row.branches=(item.branches||[]).filter(branch=>Number.isFinite(Number(branch?.lat))).map(branch=>({lat:Number(branch.lat),lon:Number(branch.lon),label:branch.label,miles:branch.miles,minutes:branch.minutes,path:branch.path}));
+   row.branches=(item.branches||[]).filter(branch=>Number.isFinite(Number(branch?.lat))).map(branch=>({lat:Number(branch.lat),lon:Number(branch.lon),label:branch.label,miles:branch.miles,minutes:branch.minutes,path:branch.path,from:branch.from&&Number.isFinite(Number(branch.from.lat))?{lat:Number(branch.from.lat),lon:Number(branch.from.lon)}:null}));
    return row;
   }),commute:trip.commute?{miles:trip.commute.miles,minutes:trip.commute.minutes,path:trip.commute.path}:null}:null
  }).replace(/</g,'\\u003c');
  const homeCards=propertyCards(homes,p.work,data.move_plan_property_site);
  const pre=b.preapproval==='Not yet'?`<li><strong>Financing.</strong> ${b.lender.startsWith('Yes')?'You asked for a lender introduction. Toby will follow up before you make an offer.':'If you want a lender introduction, ask Toby before you make an offer.'}</li>`:'';
  return page(`${name}’s Move Plan`,`<section class="plan-hero"><img src="https://triadhomesandliving.com/assets/toby-headshot-480.webp" alt="Toby Russell, REALTOR®"><div><p class="eyebrow">YOUR PERSONALIZED MOVE PLAN</p><h1>Hi ${esc(name)}.</h1><p class="criteria">${esc(town)} · ${esc(budgetDescription(b))} · ${esc(bedroomDescription(b))} · ${esc(b.home)} · ${esc(b.yard)} · Work trip up to ${b.commute} minutes</p>${welcome?`<p class="welcome">${esc(welcome)}</p>`:''}<div class="actions"><a class="button" href="${talk}">Talk to Toby</a>${homes.length?`<a class="button secondary" href="/homes/${esc(lead.id)}">Open your property shortlist</a>`:''}</div></div></section>${lead.status==='DRAFT'?'<p class="warnings">DRAFT · Visible to Toby for review. The buyer’s link opens only after approval.</p>':''}
-<section id="areas"><h2>Best-fit areas</h2>${areaLede?`<p>${esc(areaLede)}</p>`:''}${areaCards?`<div class="fit-grid">${areaCards}</div>${extra?`<p class="note">Toby has ${extra} more area${extra===1?'':'s'} in your file. Ask him about ${extra===1?'it':'them'}.</p>`:''}`:`<div class="fit-card"><p>No reference home on file matched your budget, bedrooms, yard, and drive time yet. Toby checks these before they show up here. Nothing on this page is a guess at town-wide prices.</p></div>`}</section>
+<section id="areas"><h2>Best-fit areas</h2>${areaLede?`<p>${esc(areaLede)}</p>`:''}${areaCards?`<div class="fit-grid">${areaCards}</div>${extra?`<p class="note">${extra} more area${extra===1?' is':'s are'} farther down this plan.</p>`:''}`:`<div class="fit-card"><p>${esc(searchGap(b))}</p><p><a class="button" href="${talk}">Talk to Toby</a></p></div>`}</section>
 ${costSection(shown,homes,b)}
-<section id="homes"><h2>Homes that match now</h2>${band?`<p>These are homes in the ${money(band.min)} to ${money(band.max)} range for your ${money(b.budget)} budget.</p>`:''}${homeCards?`<div class="property-list">${homeCards}</div><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:savedHomes.length?`<div class="fit-card"><p>None of the saved homes are in ${band?`the ${money(band.min)} to ${money(band.max)} range`: 'the range for this budget'} yet.</p><p><a class="button" href="${talk}">Ask Toby what is available</a></p></div>`:`<div class="fit-card"><p>Toby hasn’t added homes to your shortlist yet. When he approves specific listings, they show up here and on your homes page.</p><p><a class="button" href="${talk}">Ask Toby what is available</a></p></div>`}</section>
-<section class="panel" id="drives"><h2>Daily drives</h2><p class="fine-print">Drive times are typical road estimates, without live traffic. The map opens on your homes, workplace, and the places you named. Choose a place to see a few nearby locations and the drive from a home or the search area. Pins for a whole town use the town center.</p>${tripSummary(trip,p.work,b.commute)}${mapOverview({...p,areas:shown},town,trip)}${tripDetails(trip)}<noscript><p>Use the directions links in the table.</p></noscript><details><summary>Check the matched addresses</summary><ul>${[p.work,...(trip.destinations||[]).filter(a=>a.kind==='place'&&!a.unmatched&&Number.isFinite(Number(a.lat)))].filter(Boolean).map(a=>`<li>${esc(displayPlace(a.input||a.label))} — ${a.label?link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.label),displayPlace(a.label)):''}${a.approximate?' · Broad match, confirm the exact entrance':''}${(a.branches||[]).length>1?` · ${(a.branches||[]).length} nearby locations`:''}</li>`).join('')}</ul></details></section>
+<section id="homes"><h2>Homes that match now</h2>${band&&homeCards?`<p>These are homes in the ${money(band.min)} to ${money(band.max)} range for your ${money(b.budget)} budget.</p>`:''}${homeCards?`<div class="property-list">${homeCards}</div><p class="note"><a href="${esc(buyerSearchUrl(data.move_plan_property_site))}">Search homes with Toby ↗</a></p>`:`<div class="fit-card"><p>${esc(searchGap(b))}</p><p><a class="button" href="${talk}">Talk to Toby</a></p></div>`}</section>
+<section class="panel" id="drives"><h2>Daily drives</h2><p class="fine-print">Drive times are typical road estimates, without live traffic. The map opens on your homes, workplace, and the places you named. Choose a place to see a few nearby locations and the drive from a home or the search area. Pins for a whole town use the town center.</p>${tripSummary(trip,p.work,b.commute)}${mapOverview({...p,areas:shown},town,trip)}${tripDetails(trip)}<noscript><p>Use the directions links in the table.</p></noscript><details><summary>Check the matched addresses</summary><ul>${[p.work,...(trip.destinations||[]).filter(a=>a.kind==='place'&&!a.unmatched&&Number.isFinite(Number(a.lat)))].filter(Boolean).map(a=>`<li>${esc(a.kind==='place'?placeTitle(a):displayPlace(a.label||a.input))} — ${a.label?link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.label),displayPlace(a.label)):''}${a.approximate?' · Broad match, confirm the exact entrance':''}${(a.branches||[]).length>1?` · ${(a.branches||[]).length} nearby locations`:''}</li>`).join('')}</ul></details></section>
 ${resourceBlock}
 <section class="panel" id="next"><h2>Your next steps</h2><ol class="steps"><li><strong>Today.</strong> Read the areas, homes, and drive times on this page.</li><li><strong>When you are ready.</strong> ${shown.length?'Tell Toby which of these areas fit.':'Tell Toby if the budget, bedrooms, yard, or drive time should change.'}</li>${pre}<li><strong>Then.</strong> He will send homes from his own search and walk you through the next step in North Carolina.</li></ol><div class="actions"><a class="button" href="${talk}">Talk to Toby</a>${call}</div></section>
 <div class="talk-bar"><a class="button" href="${talk}">Talk to Toby</a></div>
-<script type="application/json" id="map-data">${payload}</script><link href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet"><script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="/map.js?v=20261214-buyer-fixes" defer></script>`);
+<script type="application/json" id="map-data">${payload}</script><link href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet"><script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script><script src="/map.js?v=20261214-nearest-drives" defer></script>`);
 }
 
 export function reviewSummary(lead){
@@ -415,12 +439,12 @@ export const mapScript=String.raw`
   pin('search',d.trip.search,'Search area','#075b6e','Search area · '+(d.trip.search?.label||''),'search');
   addRoute('commute',d.trip.commute?.path,'#2357b5',true);
   (d.trip.destinations||[]).forEach((p,i)=>{
-   if(p.unmatched||!Number.isFinite(Number(p.lat)))return;
+   if(p.unmatched||!Number.isFinite(Number(p.lat))||(p.kind==='city'&&!(p.miles>0.5)))return;
    const role=p.kind==='city'?'city':'place';
-   pin('destination-'+i,p,p.name,role==='city'?'#38684c':'#713d8f',p.name+' · '+(p.label||''),role);
+   pin('destination-'+i,p,p.name,role==='city'?'#38684c':'#713d8f',(p.name||'')+' · '+(p.label||''),role);
    (p.branches||[]).forEach((b,j)=>{
     const drive=Number.isFinite(Number(b.miles))&&Number.isFinite(Number(b.minutes))?Number(b.miles).toFixed(1)+' mi · '+b.minutes+' min':'';
-    pin('branch-'+i+'-'+j,b,p.name,'#713d8f',[p.name,b.label,drive].filter(Boolean).join(' · '),'branch');
+    pin('branch-'+i+'-'+j,b,p.name,'#713d8f',[(p.name||''),b.label,drive].filter(Boolean).join(' · '),'branch');
     addRoute('branch-'+i+'-'+j,b.path,'#713d8f');
    });
   });
@@ -437,14 +461,17 @@ export const mapScript=String.raw`
  const buttons=[...document.querySelectorAll('[data-map-focus]')];
  function selection(id){
   const homeIds=points.filter(p=>p.role==='home').map(p=>p.id);
-  const placeIds=points.filter(p=>p.role==='place').map(p=>p.id);
+  const branchIds=points.filter(p=>p.role==='branch').map(p=>p.id);
+  const covered=new Set(branchIds.map(key=>'destination-'+key.split('-')[1]));
+  const placeIds=points.filter(p=>p.role==='place'&&!covered.has(p.id)).map(p=>p.id);
   const known=key=>points.some(p=>p.id===key);
-  if(id==='all')return {ids:['work','search',...homeIds,...placeIds].filter(known),routes:[]};
-  if(id==='commute')return {ids:['work','search'].filter(known),routes:['commute']};
+  if(id==='all')return {ids:['work','search',...homeIds,...branchIds,...placeIds].filter(known),routes:[]};
+  if(id==='commute')return {ids:['work',...(homeIds.length?homeIds:['search'])].filter(known),routes:['commute']};
   if(id==='work'||id==='search')return {ids:[id,...homeIds].filter(known),routes:[]};
   if(String(id).startsWith('destination-')){
    const branches=points.filter(p=>p.id.startsWith('branch-'+id.slice('destination-'.length)+'-')).map(p=>p.id);
-   return {ids:[...homeIds,'search',...(branches.length?branches:[id])].filter(known),routes:branches};
+   const living=homeIds.length?homeIds:['search'];
+   return {ids:[...living,...(branches.length?branches:[id])].filter(known),routes:branches};
   }
   if(String(id).startsWith('home-'))return {ids:['work',id].filter(known),routes:[id]};
   if(String(id).startsWith('short-'))return {ids:[id,'work','search'].filter(known),routes:[]};
@@ -467,15 +494,21 @@ export const mapScript=String.raw`
  }
  const opacity=(route,routeIds)=>routeIds.includes(route.id)?1:0;
  function marker(p){
+  const wrap=document.createElement('div');
+  wrap.className='marker-wrap';
   const el=document.createElement('button');
   el.type='button';
   el.className='marker';
   el.style.background=p.color;
   el.textContent=p.label.length>24?p.label.slice(0,22)+'…':p.label;
   el.setAttribute('aria-label',p.name);
+  wrap.append(el);
   const popup=document.createElement('p');
   popup.textContent=p.name;
-  return {el,popup};
+  return {el,wrap,popup};
+ }
+ function placeLabel(el,x,y){
+  el.style.transform='translate(calc(-50% + '+(x||0)+'px), calc(-50% + '+(y||0)+'px))';
  }
  try{
   if(!window.maplibregl)throw new Error('Map library unavailable.');
@@ -483,9 +516,30 @@ export const mapScript=String.raw`
   map.addControl(new maplibregl.NavigationControl());map.scrollZoom.disable();
   const markers=[];
   for(const p of points){
-   const {el,popup}=marker(p);markers.push([p,el]);
-   new maplibregl.Marker({element:el}).setLngLat(p.coords).setPopup(new maplibregl.Popup({offset:24}).setDOMContent(popup)).addTo(map);
+   const {el,wrap,popup}=marker(p);markers.push([p,el,wrap]);
+   new maplibregl.Marker({element:wrap,anchor:'center'}).setLngLat(p.coords).setPopup(new maplibregl.Popup({offset:24}).setDOMContent(popup)).addTo(map);
+   placeLabel(el,0,0);
   }
+  const shifts=[[0,-46],[108,0],[0,50],[-108,0],[88,-36],[-88,36],[88,36],[-88,-36]];
+  function separate(project){
+   const placed=[];
+   for(const [p,el,wrap] of markers){
+    if(wrap.hidden){placeLabel(el,0,0);continue;}
+    const px=project(p.coords);
+    let x=0,y=0;
+    const width=Math.max(el.offsetWidth||84,72),height=34;
+    for(let attempt=0;attempt<=shifts.length;attempt++){
+     const box={x:px.x+x-width/2,y:px.y+y-height/2,w:width,h:height};
+     const hit=placed.some(other=>!(box.x+box.w<other.x||other.x+other.w<box.x||box.y+box.h<other.y||other.y+other.h<box.y));
+     if(!hit)break;
+     const shift=shifts[Math.min(attempt,shifts.length-1)];
+     x=shift[0];y=shift[1];
+    }
+    placeLabel(el,x,y);
+    placed.push({x:px.x+x-width/2,y:px.y+y-height/2,w:width,h:height});
+   }
+  }
+  map.on('moveend',()=>separate(pair=>map.project(pair)));
   map.on('load',()=>{
    for(const r of [...routes].reverse()){
     const id='route-'+r.id;
@@ -495,14 +549,15 @@ export const mapScript=String.raw`
     map.addLayer({id,type:'line',source:id,layout,paint:{'line-color':r.color,'line-width':r.main?7:4}});
    }
    focus((id,coordinates,visible,routeIds)=>{
-    for(const [p,el] of markers)el.hidden=!visible.includes(p.id);
+    for(const [p,el,wrap] of markers){const show=visible.includes(p.id);el.hidden=!show;wrap.hidden=!show;}
     for(const r of routes){
      map.setPaintProperty('route-'+r.id,'line-opacity',opacity(r,routeIds));
      map.setPaintProperty('route-'+r.id+'-edge','line-opacity',opacity(r,routeIds));
     }
     if(coordinates.length){
      const bounds=new maplibregl.LngLatBounds();coordinates.forEach(p=>bounds.extend(p));
-     map.fitBounds(bounds,{padding:60,maxZoom:14});
+     map.fitBounds(bounds,{padding:70,maxZoom:13,duration:0});
+     separate(pair=>map.project(pair));
     }
    });
 
@@ -531,12 +586,35 @@ export const mapScript=String.raw`
     const line=L.geoJSON(r.path,{style:{color:r.color,weight:r.main?7:4}}).addTo(map);
     return [r,edge,line];
    });
+   const shifts=[[0,-44],[100,0],[0,48],[-100,0],[82,-34],[-82,34],[82,34],[-82,-34]];
+   function separate(project){
+    const placed=[];
+    for(const [p,layer] of markers){
+     const el=layer.getElement()?.querySelector('.marker');
+     if(!el||!map.hasLayer(layer)){if(el)el.style.transform='';continue;}
+     const px=project(p.coords);
+     let x=0,y=0;
+     const width=Math.max(el.offsetWidth||84,72),height=34;
+     for(let attempt=0;attempt<=shifts.length;attempt++){
+      const box={x:px.x+x-width/2,y:px.y+y-height/2,w:width,h:height};
+      const hit=placed.some(other=>!(box.x+box.w<other.x||other.x+other.w<box.x||box.y+box.h<other.y||other.y+other.h<box.y));
+      if(!hit)break;
+      const shift=shifts[Math.min(attempt,shifts.length-1)];
+      x=shift[0];y=shift[1];
+     }
+     el.style.transform=(x||y)?'translate('+x+'px,'+y+'px)':'';
+     placed.push({x:px.x+x-width/2,y:px.y+y-height/2,w:width,h:height});
+    }
+   }
    focus((id,coordinates,visible,routeIds)=>{
     for(const [p,layer] of markers){
      if(visible.includes(p.id))layer.addTo(map);else layer.remove();
     }
     lines.forEach(([r,edge,line])=>{edge.setStyle({opacity:opacity(r,routeIds)});line.setStyle({opacity:opacity(r,routeIds)});});
-    if(coordinates.length)map.fitBounds(coordinates.map(latlng),{padding:[45,45],maxZoom:14});
+    if(coordinates.length){
+     map.fitBounds(coordinates.map(latlng),{padding:[56,56],maxZoom:13});
+     separate(pair=>{const pt=map.latLngToContainerPoint(latlng(pair));return {x:pt.x,y:pt.y};});
+    }
    });
   }catch{status.textContent='Map unavailable. Use the driving directions below.';}
  }
