@@ -51,4 +51,34 @@ const homeHtml=fs.readFileSync('dist/index.html','utf8');
 const searchHref=`href="${htmlEscape(b.homeSearchUrl)}" target="_blank" rel="noopener"`;
 assert(homeHtml.includes(searchHref), 'Homepage Search homes link must open the approved search URL in a new tab');
 assert(sitemap.startsWith('<?xml')&&sitemap.includes(`<loc>${site.origin}/</loc>`));
+
+// Exercise the actual general lead listener with synthetic in-memory events only.
+// This does not load HubSpot, contact the CRM, or submit any test lead.
+{
+ const vm=require('node:vm');
+ const source=fs.readFileSync('src/assets/app.js','utf8');
+ const start=source.indexOf('// General HubSpot lead tracking');
+ assert(start>=0,'Lead tracking block missing');
+ const leadSource=source.slice(start,source.lastIndexOf('})();'));
+ const general='87a347c6-6db2-4e54-8680-6f7a938a85af', valuation='913e3a91-8da1-4a52-9a4a-fda0af21f6d0';
+ const simulate=({embedded=general,consent='accepted',specialized=false}={})=>{
+  const handlers={},events=[];
+  let clock=1000;
+  vm.runInNewContext(leadSource,{
+   HUBSPOT_FORM_ID:general,window:{addEventListener:(name,fn)=>handlers[name]=fn},
+   document:{querySelector:selector=>selector.startsWith('[data-relocation-city]')?(specialized?{}:null):selector.includes(embedded)?{}:null},
+   getChoice:()=>consent,track:(event,params)=>events.push({event,...params}),location:{pathname:'/contact/'},Date:{now:()=>clock}
+  });
+  return {events,modern:id=>handlers['hs-form-event:on-submission:success']({detail:{formId:id}}),legacy:(id,origin='https://forms.hsforms.com',name='onFormSubmitted')=>handlers.message({origin,data:{type:'hsFormCallback',eventName:name,id}}),advance:()=>{clock+=6000;}};
+ };
+ const generalTest=simulate();generalTest.modern(general);generalTest.legacy(general);assert.equal(generalTest.events.length,1,'Modern and legacy events must be deduplicated');assert.equal(generalTest.events[0].event,'generate_lead');generalTest.advance();generalTest.legacy(general);assert.equal(generalTest.events.length,2,'A later successful submission can be counted');
+ const valueTest=simulate({embedded:valuation});valueTest.modern(valuation);assert.equal(valueTest.events.length,1);assert.equal(valueTest.events[0].service,'seller_valuation');
+ for(const settings of [{consent:'rejected'},{specialized:true},{embedded:valuation}]){const t=simulate(settings);t.modern(general);t.legacy(general);assert.equal(t.events.length,0,'Do not count an excluded, unconsented or non-embedded form');}
+ const invalid=simulate();invalid.legacy(general,'https://example.com');invalid.legacy(general,'https://forms.hsforms.com','onFormSubmit');invalid.modern('unknown');assert.equal(invalid.events.length,0,'Ignore untrusted, incomplete or unknown events');
+ const videoId='tehB4DNdy4o';
+ const sellerGuideHtml=fs.readFileSync('dist/guides/fix-up-house-before-selling/index.html','utf8');
+ assert.equal((sellerGuideHtml.match(new RegExp('youtube-nocookie\\.com/embed/'+videoId,'g'))||[]).length,1,'Seller guide must have exactly one matching video embed');
+ assert.equal(c.guides().filter(g=>g.youtubeVideoId===videoId).length,1,'Avoid duplicate guide video embeds');
+}
+
 console.log(JSON.stringify({pages:pages.length,guideKeywords:keywords.size,faqPages,checkedInternalLinks:checkedLinks,brokerageSourceFiles:branded,checks:'PASS'},null,2));

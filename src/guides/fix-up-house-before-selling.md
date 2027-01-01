@@ -12,6 +12,8 @@
   "datePublished": "2026-10-12",
   "dateModified": "2026-12-10",
   "editorialStatus": "reviewed",
+  "youtubeVideoId": "tehB4DNdy4o",
+  "youtubeVideoTitle": "What to Fix (and Skip) Before Selling Your House",
   "faq": [
     {
       "question": "What should I fix before selling my house?",

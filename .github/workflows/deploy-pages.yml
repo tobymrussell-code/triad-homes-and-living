@@ -61,3 +61,34 @@ jobs:
           echo "Public seller improvement page did not contain the expected headline."
           curl -ILsS "$url" || true
           exit 1
+      - name: Read-only public SEO and conversion diagnostics
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          primary="https://triadhomesandliving.com"
+          for url in \
+            "http://triadhomesandliving.com/" \
+            "https://triadhomesandliving.com/" \
+            "https://www.triadhomesandliving.com/" \
+            "https://triadhomesliving.com/" \
+            "https://www.triadhomesliving.com/" \
+            "https://triadhomesliving.com/guides/fix-up-house-before-selling/?source=seo-check" \
+            "https://www.triadhomesliving.com/guides/fix-up-house-before-selling/?source=seo-check"; do
+            echo "Checking $url"
+            curl -sS -L --max-redirs 5 --connect-timeout 8 --max-time 20 -D - -o /dev/null -w 'final=%{url_effective} status=%{http_code} redirects=%{num_redirects}\n' "$url" | grep -Ei '^(HTTP/|location:|final=)' || echo "Could not verify $url"
+          done
+          check_page() {
+            local route="$1" expected="$2" body
+            if body="$(curl -fsSL --connect-timeout 8 --max-time 20 "$primary$route")" && grep -Fq "$expected" <<<"$body"; then
+              echo "PASS $route"
+            else
+              echo "UNVERIFIED $route (expected content not returned)"
+            fi
+          }
+          check_page "/" 'rel="canonical" href="https://triadhomesandliving.com/"'
+          check_page "/contact/" '87a347c6-6db2-4e54-8680-6f7a938a85af'
+          check_page "/home-value/" '913e3a91-8da1-4a52-9a4a-fda0af21f6d0'
+          check_page "/blog/" 'rel="canonical" href="https://triadhomesandliving.com/blog/"'
+          check_page "/sitemap.xml" 'https://triadhomesandliving.com/'
+          check_page "/robots.txt" 'https://triadhomesandliving.com/sitemap.xml'
+          check_page "/guides/fix-up-house-before-selling/" 'youtube-nocookie.com/embed/tehB4DNdy4o'

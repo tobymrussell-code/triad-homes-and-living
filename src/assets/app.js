@@ -41,12 +41,25 @@ document.querySelectorAll('[data-review-carousel]').forEach(carousel=>{const tra
   else if(label.includes('search')&&(/\/search\//.test(href)||link.classList.contains('button')))track('property_search_click',{page_path:location.pathname});
  },true);
 
- const handleHubSpotMessage=data=>{
+ // General HubSpot lead tracking (specialized landing pages own their analytics).
+ const HOME_VALUE_FORM_ID='913e3a91-8da1-4a52-9a4a-fda0af21f6d0';
+ const recentLeadEvents=new Map();
+ const trackLead=formId=>{
   if(document.querySelector('[data-relocation-city], [data-seller-plan]'))return;
-  if(!data||data.type!=='hsFormCallback'||data.eventName!=='onFormSubmitted')return;
-  const formId=data.id||data.formId;if(formId!==HUBSPOT_FORM_ID)return;
-  track('generate_lead',{form_id:HUBSPOT_FORM_ID,form_location:location.pathname});
+  if(formId!==HUBSPOT_FORM_ID&&formId!==HOME_VALUE_FORM_ID)return;
+  if(!document.querySelector(`.hs-form-frame[data-form-id="${formId}"]`))return;
+  if(getChoice()!=='accepted')return;
+  const now=Date.now(),previous=recentLeadEvents.get(formId);
+  // Some forms emit both the current and legacy success event.
+  if(previous!==undefined&&now-previous<5000)return;
+  recentLeadEvents.set(formId,now);
+  track('generate_lead',{form_id:formId,form_location:location.pathname,...(formId===HOME_VALUE_FORM_ID?{service:'seller_valuation'}:{})});
  };
+ const handleHubSpotMessage=data=>{
+  if(!data||data.type!=='hsFormCallback'||data.eventName!=='onFormSubmitted')return;
+  trackLead(data.id||data.formId);
+ };
+ window.addEventListener('hs-form-event:on-submission:success',event=>trackLead(event.detail?.formId));
  window.addEventListener('message',event=>{
   if(!/^https:\/\/(?:[a-z0-9-]+\.)*(?:hsforms|hubspot)\.com$/i.test(event.origin))return;
   let data=event.data;if(typeof data==='string'){try{data=JSON.parse(data);}catch{return;}}
