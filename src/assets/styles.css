@@ -114,4 +114,5 @@ html:not([data-theme=dark]) .main-nav a:hover,html:not([data-theme=dark]) .main-
  .privacy-banner__actions{width:auto;flex:0 0 auto;flex-wrap:nowrap;gap:.4rem}
  .privacy-banner__actions button{flex:0 0 auto;min-height:44px;padding:.35rem .7rem;font-size:.8rem}
  body.consent-open{padding-bottom:calc(52px + 4.25rem)}
+ .side-note a,.nearby-areas a,.local-resources a{display:inline-flex;align-items:center;min-height:44px;padding-block:6px}
 }
