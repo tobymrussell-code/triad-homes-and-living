@@ -21,6 +21,7 @@ module.exports = {
     'Trinity, North Carolina',
     'Wallburg, North Carolina',
     'Welcome, North Carolina',
+    'Kernersville, North Carolina',
     'Midway, North Carolina',
     'Denton, North Carolina',
     'Asheboro, North Carolina',

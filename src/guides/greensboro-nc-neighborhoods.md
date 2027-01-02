@@ -8,6 +8,7 @@
   "primaryKeyword": "greensboro nc neighborhoods",
   "category": "Comparisons",
   "areas": [
+    "greensboro-nc",
     "high-point-nc"
   ],
   "relatedGuides": [
@@ -16,7 +17,7 @@
     "buying-home-with-hoa-nc"
   ],
   "datePublished": "2022-06-27",
-  "dateModified": "2026-11-01",
+  "dateModified": "2027-01-02",
   "editorialStatus": "reviewed",
   "faq": [
     {
@@ -39,7 +40,7 @@
 }
 ---
 
-Greensboro is the largest city in the Triad, and its neighborhoods range from historic districts near downtown to wooded lots up north. Here's a quick buyer's tour of a few well-known areas, plus what to check before you fall for one.
+Greensboro is the Guilford County seat, and its neighborhoods range from historic districts near downtown to wooded lots up north. For county, ZIP code, school, and cost questions, start with the [Greensboro area page](/areas/greensboro-nc/). Here's a quick buyer's tour of a few well-known areas, plus what to check before you fall for one.
 
 One note before we start: the "best" neighborhood is the one that fits your commute, budget, and lifestyle. I describe places by their housing and setting, not by who lives there.
 
